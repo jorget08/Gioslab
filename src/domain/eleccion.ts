@@ -8,6 +8,7 @@
 
 import { perfilCompensatorio, rangoDeEleccion } from "@/domain/jerarquias";
 import type { PlantillaDia } from "@/domain/metodo";
+import { rompeTopes, type Prescripcion } from "@/domain/prescripcion";
 import { cabeEnElDia, mismaBase, musculoDelDia, type Candidato } from "@/domain/volumen";
 
 /**
@@ -32,6 +33,8 @@ export function elegirDelDia(
   usados: Set<string>,
   cupo: { min: number; max: number },
   ratio: Record<string, number> | null,
+  /** Para su techo neural, su tope por perfil y su mínimo de J3 (v8). */
+  p?: Prescripcion,
 ): Candidato[] {
   const delDia = candidatos.filter((c) => cabeEnElDia(c, plantilla));
   const elegidos: Candidato[] = [];
@@ -83,7 +86,9 @@ export function elegirDelDia(
   // axial pesado en esa misma sesión" (16-nov): una sentadilla libre y un peso
   // muerto el mismo día. Pesado es J1; lo mira también el ajuste de volumen.
   const otroAxial = (c: Candidato) => esAxialPesado(c) && elegidos.some(esAxialPesado);
-  const vetado = (c: Candidato) => repiteBase(c) || otroAxial(c);
+  // Su techo neural y su tope por perfil (19-nov): un J1 de más o un tercer
+  // ejercicio en estiramiento no entra; el hueco lo ocupa el siguiente (un J2).
+  const vetado = (c: Candidato) => repiteBase(c) || otroAxial(c) || (!!p && rompeTopes(p, elegidos, c));
 
   const meter = (c: Candidato) => {
     elegidos.push(c);
@@ -157,5 +162,35 @@ export function elegirDelDia(
   // lleva su compañero.
   compensar();
 
+  // "Al menos 1–2×J3 (nunca 0×J3)". Solo si cabe: en un día cuyos patrones no
+  // tienen ningún J3 aprobado no se inventa uno; el generador lo avisa.
+  const j3Minimo = p?.techoNeural?.j3Minimo ?? 0;
+  while (elegidos.filter((e) => e.jerarquia === 3).length < j3Minimo && elegidos.length < cupo.max) {
+    const resto = delDia.filter((c) => c.jerarquia === 3 && !yaHoy.has(c.nombre) && !vetado(c)).sort(orden);
+    const siguiente = resto.find((c) => !usados.has(c.nombre)) ?? resto[0];
+    if (!siguiente) break;
+    meter(siguiente);
+  }
+
   return elegidos;
+}
+
+/**
+ * El aviso de su "nunca 0×J3" (19-nov) para los días que se quedaron sin
+ * ninguno: sus patrones no tienen J3 aprobado, o el día ya estaba lleno.
+ */
+export function diasSinJ3(
+  semana: { candidato: Candidato }[][],
+  plantillas: PlantillaDia[],
+  p: Prescripcion,
+): string | null {
+  const minimo = p.techoNeural?.j3Minimo ?? 0;
+  const dias = plantillas
+    .filter((_, i) => semana[i].filter((c) => c.candidato.jerarquia === 3).length < minimo)
+    .map((d) => `"${d.titulo}"`);
+  if (dias.length === 0) return null;
+  return (
+    `Sin J3 en ${dias.join(", ")}: su regla pide al menos ${minimo} por sesión, pero ese día no ` +
+    "tiene ningún aislamiento aprobado o ya está lleno."
+  );
 }

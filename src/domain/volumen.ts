@@ -22,6 +22,7 @@
 import { rangoDeEleccion, type Jerarquia, type Perfil } from "@/domain/jerarquias";
 import { seriesSemanalesDe, type Metodo, type PlantillaDia } from "@/domain/metodo";
 import type { Resultado } from "@/domain/motor";
+import { rompeTopes } from "@/domain/prescripcion";
 
 /** Un ejercicio aprobado por el motor, con lo que hace falta para colocarlo. */
 export interface Candidato {
@@ -169,6 +170,7 @@ export function completarVolumen(
             ({ dia, i }) =>
               cabeEnElDia(cand, plantillas[i]) &&
               dia.length < metodo.ejerciciosPorDia.max &&
+              !rompeTopes(metodo.prescripcion, dia.map((c) => c.candidato), cand) &&
               !dia.some((c) => mismaBase(c.candidato.nombre, cand.nombre)) &&
               !(cand.axial && cand.jerarquia === 1 && dia.some((c) => c.candidato.axial && c.candidato.jerarquia === 1)) &&
               // Un segundo J1 del mismo músculo el mismo día repite estímulo.

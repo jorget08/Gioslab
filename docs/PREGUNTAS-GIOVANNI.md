@@ -979,3 +979,32 @@ Pérdida de Grasa y Pérdida de Grasa, Recomposición como hipertrofia y
 Rendimiento como fuerza. **Mantenimiento se quedó sin fila.** No lo rellené:
 cuando el atleta tiene esa meta, el sistema le pregunta al entrenador con qué
 objetivo programar en vez de elegir por parecido. ¿Cómo lo programas tú?
+
+---
+
+## 5 de diciembre — sus 8 respuestas, la biblioteca y el estándar de 12 semanas
+
+Fuentes: sus mensajes del 19-nov, cuatro audios y
+`1.1GiosLab — Especificación Técnica de Visualización de Fases y Semanas`.
+
+### ✅ Aplicado
+
+| Qué dijo | Dónde quedó |
+|---|---|
+| Archivar press militar tras nuca, buenos días y jalón tras nuca | `20261205090000_biblioteca_tras_nuca_y_jerarquias.sql` (archivados, no borrados: §3.5) |
+| Hack Libre y Glute Bridge son J2; Low Bar, Safety Bar, Heels-Elevated y RDL desde bloque, J1 | misma migración |
+| Techo neural: 1×J1 pierna, 2×J1 torso, ≥1 J3 | método v8, `rompeTopes` y `elegirDelDia` |
+| Máximo 2 del mismo perfil por sesión | método v8 |
+| RIR 1 (RPE 9) como techo en J1 y J2 | método v8, `rpeConTecho` |
+| Ondulante en déficit 8–10 / 12–15 | método v8, `ondulante_por_objetivo` |
+| Explosiva solo J1/J2 en Realización, Intensificación y fuerza; J1 libre antes que el guiado | ya estaba así; confirmado |
+
+### ⏳ Preguntado, pendiente
+
+1. Las 12 semanas de cada modelo: series, repeticiones y RPE semana a semana, o confirmar que las 4 semanas de una fase van iguales.
+2. Qué es exactamente el "factor 0.5" del volumen.
+3. Si los topes 22 / 16 / 10 por bloque son regla o ejemplo.
+4. Días sin J3 posible: el Full Body de 3 días (lleno) y la Tracción de 5 días (sin aislamiento).
+5. Mujer: el desdoble de pierna en grupos, cuánto es el mínimo de cada uno, y qué objetivo baja pecho a 4–8.
+6. Cuáles son los "J3 seleccionados" que llegan a RIR 0.
+7. Repeticiones por objetivo: 8–12 / 12–15 del PDF contra 6–12 / 8–15 actuales, y mantenimiento 8–12.

@@ -16,6 +16,20 @@
  *      semana… Día A 6-8 reps pesadas | Día B 10-12 estiramiento… 2010 vs
  *      4110". Las cifras son las de su ejemplo, y son DATO: él las cambia.
  *
+ * Y las de sus respuestas del 19-nov (método v8):
+ *
+ *   5. TECHO NEURAL. "Máximo 1×J1 en pierna y máximo 2×J1 en torso,
+ *      completando siempre con J2 y al menos 1–2×J3 (nunca 3×J1 ni 0×J3)."
+ *   6. PERFIL. "Máximo 2 ejercicios del mismo perfil de resistencia por
+ *      sesión (evitando 3 de acortamiento o 3 de estiramiento)."
+ *   7. RIR 1 EN MULTIARTICULARES. "Aplica RIR 1 (RPE 9) como regla general en
+ *      J1 y J2." Es un TECHO: la semana puede pedir menos, nunca más.
+ *   8. ONDULANTE EN DÉFICIT. "8–10 (día A) y 12–15 (día B)" en pérdida de
+ *      grasa; hipertrofia y recomposición se quedan en 6–8 / 10–12.
+ *
+ * La explosiva (2) quedó confirmada tal cual: J1 y J2 en Realización,
+ * Intensificación y objetivo fuerza; J3 siempre controlado.
+ *
  * Todo es opcional en el método: sin estas claves el plan sale como en la v6.
  */
 
@@ -29,11 +43,61 @@ export interface SesionOndulante {
   cadencia: string;
 }
 
+export interface TechoNeural {
+  /** Máximo de J1 por sesión en lo que es de pierna (sentadilla y bisagra). */
+  pierna: number;
+  /** Máximo de J1 por sesión en lo que es de torso (empujes y tracciones). */
+  torso: number;
+  /** Mínimo de J3 por sesión. */
+  j3Minimo: number;
+}
+
 export interface Prescripcion {
   toleranciaSeries: number;
   cadenciaPorJerarquia: Partial<Record<Jerarquia, string>>;
   explosiva: { bloques: string[]; objetivos: string[] };
   ondulanteDiario: { A: SesionOndulante; B: SesionOndulante } | null;
+  /** Repeticiones del A/B que cambian con el objetivo (v8). La cadencia es la de `ondulanteDiario`. */
+  ondulantePorObjetivo: Partial<Record<Objetivo, Record<"A" | "B", { repMin: number; repMax: number }>>>;
+  techoNeural: TechoNeural | null;
+  /** Máximo de ejercicios del mismo perfil de resistencia por sesión. */
+  maximoPorPerfil: number | null;
+  /** Techo de RPE por jerarquía: J1 y J2 a RPE 9 (RIR 1). */
+  rpeMaximoPorJerarquia: Partial<Record<Jerarquia, number>>;
+}
+
+const PATRONES_PIERNA = ["squat_dominante_rodilla", "hip_hinge_dominante_cadera"];
+const PATRONES_TORSO = ["horizontal_push", "horizontal_pull", "vertical_push", "vertical_pull"];
+
+/** A qué cuenta del techo neural va un patrón. `null` = a ninguna. */
+export function segmentoNeural(patron: string): "pierna" | "torso" | null {
+  if (PATRONES_PIERNA.includes(patron)) return "pierna";
+  if (PATRONES_TORSO.includes(patron)) return "torso";
+  return null;
+}
+
+/**
+ * ¿Meter este ejercicio en la sesión rompe el techo neural o el de perfil?
+ *
+ * Lo usan la elección del día y el relleno de volumen: los dos meten
+ * ejercicios y los dos tienen que respetar los mismos topes.
+ */
+export function rompeTopes(
+  p: Prescripcion,
+  sesion: readonly { patron: string; jerarquia: Jerarquia | null; perfil: string | null }[],
+  c: { patron: string; jerarquia: Jerarquia | null; perfil: string | null },
+): boolean {
+  if (p.techoNeural && c.jerarquia === 1) {
+    const seg = segmentoNeural(c.patron);
+    if (seg) {
+      const ya = sesion.filter((e) => e.jerarquia === 1 && segmentoNeural(e.patron) === seg).length;
+      if (ya >= p.techoNeural[seg]) return true;
+    }
+  }
+  if (p.maximoPorPerfil !== null && c.perfil) {
+    if (sesion.filter((e) => e.perfil === c.perfil).length >= p.maximoPorPerfil) return true;
+  }
+  return false;
 }
 
 type Crudo = Record<string, unknown>;
@@ -75,14 +139,53 @@ export function validarPrescripcion(crudo: Crudo): string[] {
       }
     }
   }
+  const opo = crudo.ondulante_por_objetivo;
+  if (opo !== undefined) {
+    if (!esObjeto(opo)) e.push("El ondulante por objetivo no es un objeto.");
+    else
+      for (const [obj, ab] of Object.entries(opo)) {
+        for (const s of ["A", "B"] as const) {
+          const f = esObjeto(ab) ? ab[s] : undefined;
+          if (!esObjeto(f) || !rangoValido(f.rep_min, f.rep_max)) {
+            e.push(`El ondulante de "${obj}": la sesión ${s} necesita su rango de repeticiones.`);
+          }
+        }
+      }
+  }
+  const tn = crudo.techo_neural;
+  if (tn !== undefined) {
+    const ok =
+      esObjeto(tn) &&
+      (["pierna", "torso", "j3_minimo"] as const).every(
+        (k) => Number.isInteger(tn[k]) && (tn[k] as number) >= 0 && (tn[k] as number) <= 6,
+      );
+    if (!ok) e.push("El techo neural lleva pierna, torso y j3_minimo, de 0 a 6.");
+  }
+  const mpp = crudo.maximo_por_perfil;
+  if (mpp !== undefined && (!Number.isInteger(mpp) || (mpp as number) < 1)) {
+    e.push("El máximo por perfil tiene que ser un entero de 1 en adelante.");
+  }
+  const rmj = crudo.rpe_maximo_por_jerarquia;
+  if (rmj !== undefined) {
+    if (!esObjeto(rmj)) e.push("El RPE máximo por jerarquía no es un objeto.");
+    else
+      for (const [j, v] of Object.entries(rmj)) {
+        if (!["1", "2", "3"].includes(j)) e.push(`RPE máximo para una jerarquía que no existe: "${j}".`);
+        if (typeof v !== "number" || v < 1 || v > 10) e.push(`El RPE máximo de J${j} se sale de 1–10.`);
+      }
+  }
   return e;
 }
+
+const rangoValido = (min: unknown, max: unknown) =>
+  Number.isInteger(min) && Number.isInteger(max) && (min as number) >= 1 && (min as number) <= (max as number);
 
 /** Lee lo ya validado. */
 export function leerPrescripcion(crudo: Crudo): Prescripcion {
   const cpj = (crudo.cadencia_por_jerarquia as Record<string, string> | undefined) ?? {};
   const x = (crudo.cadencia_explosiva as Crudo | undefined) ?? {};
   const o = crudo.ondulante_diario as Record<"A" | "B", Crudo> | undefined;
+  const tn = crudo.techo_neural as Crudo | undefined;
   const sesion = (f: Crudo): SesionOndulante => ({
     repMin: f.rep_min as number,
     repMax: f.rep_max as number,
@@ -96,7 +199,49 @@ export function leerPrescripcion(crudo: Crudo): Prescripcion {
       objetivos: (x.objetivos as string[] | undefined) ?? [],
     },
     ondulanteDiario: o ? { A: sesion(o.A), B: sesion(o.B) } : null,
+    ondulantePorObjetivo: Object.fromEntries(
+      Object.entries((crudo.ondulante_por_objetivo as Record<string, Record<"A" | "B", Crudo>> | undefined) ?? {}).map(
+        ([obj, ab]) => [
+          obj,
+          {
+            A: { repMin: ab.A.rep_min as number, repMax: ab.A.rep_max as number },
+            B: { repMin: ab.B.rep_min as number, repMax: ab.B.rep_max as number },
+          },
+        ],
+      ),
+    ),
+    techoNeural: tn
+      ? { pierna: tn.pierna as number, torso: tn.torso as number, j3Minimo: tn.j3_minimo as number }
+      : null,
+    maximoPorPerfil: (crudo.maximo_por_perfil as number | undefined) ?? null,
+    rpeMaximoPorJerarquia: Object.fromEntries(
+      Object.entries((crudo.rpe_maximo_por_jerarquia as Record<string, number> | undefined) ?? {}).map(([j, v]) => [
+        Number(j),
+        v,
+      ]),
+    ),
   };
+}
+
+/** La sesión A o B del ondulante, con las repeticiones de su objetivo si las tiene. */
+export function sesionOndulante(p: Prescripcion, letra: "A" | "B", objetivo: Objetivo): SesionOndulante | null {
+  if (!p.ondulanteDiario) return null;
+  const propia = p.ondulantePorObjetivo[objetivo]?.[letra];
+  return propia ? { ...p.ondulanteDiario[letra], ...propia } : p.ondulanteDiario[letra];
+}
+
+/**
+ * El RPE con el techo de su jerarquía. Se recortan las dos —primeras y
+ * última—, así que el orden (última ≥ primeras) se mantiene.
+ */
+export function rpeConTecho(
+  p: Prescripcion,
+  rpe: { primeras: number; ultima: number },
+  jerarquia: Jerarquia | null,
+): { primeras: number; ultima: number } {
+  const techo = jerarquia ? p.rpeMaximoPorJerarquia[jerarquia] : undefined;
+  if (techo === undefined) return rpe;
+  return { primeras: Math.min(rpe.primeras, techo), ultima: Math.min(rpe.ultima, techo) };
 }
 
 /** ¿Esta semana va con concéntrica explosiva? Con bloque manda el bloque; sin él, el objetivo. */

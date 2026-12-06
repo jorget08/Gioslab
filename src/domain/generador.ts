@@ -38,7 +38,7 @@ import {
   FICHA_JERARQUIA,
   ordenarSesion,
 } from "@/domain/jerarquias";
-import { elegirDelDia } from "@/domain/eleccion";
+import { diasSinJ3, elegirDelDia } from "@/domain/eleccion";
 import { recortarModelo, semanaDelModelo } from "@/domain/modelos";
 import {
   esAislamiento,
@@ -65,7 +65,7 @@ import {
   type SemanaPlan,
   type TipoSemana,
 } from "@/domain/plan";
-import { esExplosiva, prescribir, rpeConElMotor, sesionesOndulantes } from "@/domain/prescripcion";
+import { esExplosiva, prescribir, rpeConElMotor, rpeConTecho, sesionOndulante, sesionesOndulantes } from "@/domain/prescripcion";
 import { sustitutosDe, type Relacion } from "@/domain/relaciones";
 import {
   ajustarVolumen,
@@ -231,6 +231,7 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
       usados,
       metodo.ejerciciosPorDia,
       resultado.ratioPatron,
+      metodo.prescripcion,
     );
     if (elegidos.length === 0) {
       errores.push(
@@ -295,6 +296,10 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
         "No hay ninguno encendido en la biblioteca o el día ya tiene el máximo de ejercicios.",
     );
   }
+
+  // Su "nunca 0×J3" (19-nov): donde el día no tiene ningún J3 aprobado.
+  const sinJ3 = diasSinJ3(semanaBase, reparto.plantilla, metodo.prescripcion);
+  if (sinJ3) avisos.push(sinJ3);
 
   // El aviso se da sobre lo que ENTRA en el plan, no sobre todo lo aprobado:
   // avisar del core cuando ningún día lo entrena es ruido, y el ruido se lee
@@ -391,7 +396,7 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
     const dias: DiaPlan[] = semanaBase.map((delDia, i) => {
       const plantilla = reparto.plantilla[i];
       const letra = tipo === "descarga" ? null : (sesiones?.[i] ?? null);
-      const sesion = letra ? prescripcion.ondulanteDiario![letra] : null;
+      const sesion = letra ? sesionOndulante(prescripcion, letra, objetivo) : null;
       const ejerciciosDia: EjercicioPlan[] = delDia.map((c) => {
         // El factor de volumen del motor también escala su tabla: el motor
         // manda sobre el método (regla 3 de este archivo).
@@ -413,6 +418,9 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
           sesion,
           rangoMotor: resultado.rangoRepeticiones,
         });
+        const deLaSemana = rpeFila ?? (tipo === "descarga" ? { primeras: metodo.descarga.rpePrimeras, ultima: metodo.descarga.rpeUltima } : rpeCarga);
+        // RIR 1 en multiarticulares (19-nov): techo por jerarquía, después del motor.
+        const rpe = rpeConTecho(prescripcion, deLaSemana, c.candidato.jerarquia);
 
         return {
           ejercicio: c.candidato.nombre,
@@ -422,12 +430,8 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
           seriesEfectivas: series,
           repMin: dosis.repMin,
           repMax: dosis.repMax,
-          rpePrimeras: rpeFila
-            ? rpeFila.primeras
-            : tipo === "descarga" ? metodo.descarga.rpePrimeras : rpeCarga.primeras,
-          rpeUltima: rpeFila
-            ? rpeFila.ultima
-            : tipo === "descarga" ? metodo.descarga.rpeUltima : rpeCarga.ultima,
+          rpePrimeras: rpe.primeras,
+          rpeUltima: rpe.ultima,
           descansoSeg: c.candidato.aislamiento
             ? parametros.descansoMinSeg
             : parametros.descansoMaxSeg,
