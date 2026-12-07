@@ -47,7 +47,7 @@ import { ejercicioSchema, type EjercicioForm, type EjercicioValidado } from "@/l
  */
 
 const COLUMNAS =
-  "id, name, description, target_muscle, movement_pattern, biomechanical_type, equipment, contraindications, media_urls, hierarchy_level, length_profile, is_guided, complementary_pattern, default_cadence, axial_load, is_active";
+  "id, name, description, target_muscle, movement_pattern, biomechanical_type, equipment, contraindications, media_urls, hierarchy_level, length_profile, is_guided, complementary_pattern, default_cadence, axial_load, rir0_eligible, is_active";
 
 function Formulario() {
   const params = useSearchParams();
@@ -119,6 +119,7 @@ function Formulario() {
             guiada: actual.is_guided ?? false,
             cadencia: actual.default_cadence ?? "",
             axial: actual.axial_load ?? false,
+            rir0: actual.rir0_eligible ?? false,
             activo: actual.is_active,
           });
         }
@@ -157,6 +158,7 @@ function Formulario() {
       is_guided: datos.guiada,
       default_cadence: datos.cadencia ?? null,
       axial_load: datos.axial,
+      rir0_eligible: datos.rir0,
     };
 
     const supabase = createClient();

@@ -32,6 +32,8 @@ export interface SemanaModelo {
   descarga: boolean;
   /** Nombre del bloque al que pertenece la semana, para la nota del día. */
   bloque?: string;
+  /** Semana con RIR 0 en la última serie de los J3 elegibles (6-dic). */
+  rir0J3?: boolean;
 }
 
 export interface Modelo {
@@ -128,6 +130,9 @@ export function validarModelos(crudo: Crudo): string[] {
         const v = num(f[k]);
         if (v === null || v < 1 || v > 10) e.push(`${donde}: el RPE se sale de 1–10.`);
       }
+      if (f.rir0_j3 !== undefined && typeof f.rir0_j3 !== "boolean") {
+        e.push(`${donde}: el RIR 0 en J3 es sí o no.`);
+      }
       const rpe1 = num(f.rpe_primeras);
       const rpe2 = num(f.rpe_ultima);
       if (rpe1 !== null && rpe2 !== null && rpe2 < rpe1) {
@@ -158,6 +163,7 @@ export function leerModelos(crudo: Crudo): {
         if (rpe1 !== null) fila.rpePrimeras = rpe1;
         if (rpe2 !== null) fila.rpeUltima = rpe2;
         if (typeof s.bloque === "string") fila.bloque = s.bloque;
+        if (s.rir0_j3 === true) fila.rir0J3 = true;
         return fila;
       }),
       minimoPorBloque: ((m as Crudo).minimo_por_bloque as Record<string, number> | undefined) ?? {},

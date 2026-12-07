@@ -65,7 +65,7 @@ import {
   type SemanaPlan,
   type TipoSemana,
 } from "@/domain/plan";
-import { esExplosiva, prescribir, rpeConElMotor, rpeConTecho, sesionOndulante, sesionesOndulantes } from "@/domain/prescripcion";
+import { esExplosiva, prescribir, rpeConElMotor, rpeConFallo, rpeConTecho, seriesSemanalesDelPerfil, sesionOndulante, sesionesOndulantes } from "@/domain/prescripcion";
 import { sustitutosDe, type Relacion } from "@/domain/relaciones";
 import {
   ajustarVolumen,
@@ -204,6 +204,7 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
       guiada,
       cadencia,
       axial: ficha.axial_load === true,
+      rir0: ficha.rir0_eligible === true,
       // 5.5: las alternativas salen de la matriz de equivalencia y se congelan
       // al generar. Solo las que el motor aprobó para ESTE atleta: ofrecer una
       // excluida es mandarlo a un ejercicio que le está prohibido.
@@ -260,8 +261,9 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
     periodizacionPara(metodo, objetivo, atleta.experience_level, atleta.training_goal);
   const tabla = metodo.modelos[periodizacion] ?? null;
   const modelo = tabla && opciones.semanasPorBloque ? recortarModelo(tabla, opciones.semanasPorBloque) : tabla;
-
-  completarVolumen(semanaBase, reparto.plantilla, candidatos, metodo, resultado);
+  // Su volumen por perfil (v9): pecho a 4–8 en una mujer en hipertrofia.
+  const delAtleta = { ...metodo, seriesSemanales: seriesSemanalesDelPerfil(metodo.prescripcion, metodo.seriesSemanales, atleta.sexo, objetivo) };
+  completarVolumen(semanaBase, reparto.plantilla, candidatos, delAtleta, resultado);
   if (modelo && opciones.semanas < modelo.semanas.length) {
     avisos.push(
       `El modelo ${FICHA_PERIODIZACION[periodizacion].nombre} es de ${modelo.semanas.length} semanas; ` +
@@ -274,7 +276,7 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
         "de mesociclo, no del rango semanal por grupo muscular.",
     );
   } else {
-    ajustarVolumen(semanaBase, metodo, resultado, avisos);
+    ajustarVolumen(semanaBase, delAtleta, resultado, avisos);
   }
 
   // El orden de la sesión, al final y no al elegir: `completarVolumen` añade
@@ -420,7 +422,8 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
         });
         const deLaSemana = rpeFila ?? (tipo === "descarga" ? { primeras: metodo.descarga.rpePrimeras, ultima: metodo.descarga.rpeUltima } : rpeCarga);
         // RIR 1 en multiarticulares (19-nov): techo por jerarquía, después del motor.
-        const rpe = rpeConTecho(prescripcion, deLaSemana, c.candidato.jerarquia);
+        const fallo = !!fila?.rir0J3 && c.candidato.jerarquia === 3 && !!c.candidato.rir0;
+        const rpe = rpeConFallo(rpeConTecho(prescripcion, deLaSemana, c.candidato.jerarquia), fallo);
 
         return {
           ejercicio: c.candidato.nombre,

@@ -27,6 +27,16 @@
  *   8. ONDULANTE EN DÉFICIT. "8–10 (día A) y 12–15 (día B)" en pérdida de
  *      grasa; hipertrofia y recomposición se quedan en 6–8 / 10–12.
  *
+ * Y las de su "Especificación de lógica de programación" (6-dic, método v9):
+ *
+ *   9. PECHO EN MUJER. "Pecho a 4–8 series semanales: aplica por defecto en
+ *      toda mujer con objetivo de Hipertrofia o Recomposición/Estética." Es un
+ *      rango semanal por perfil que sustituye al del grupo.
+ *  10. RIR 0 EN J3. "Únicamente a ejercicios J3 monoarticulares de bajo
+ *      riesgo… en la última serie, en fases/semanas indicadas." Qué ejercicio
+ *      es elegible lo dice su ficha (`rir0_eligible`); qué semana, la fila de
+ *      su modelo (`rir0_j3`).
+ *
  * La explosiva (2) quedó confirmada tal cual: J1 y J2 en Realización,
  * Intensificación y objetivo fuerza; J3 siempre controlado.
  *
@@ -35,7 +45,7 @@
 
 import type { Jerarquia } from "@/domain/jerarquias";
 import type { Resultado } from "@/domain/motor";
-import { esCadencia, type Objetivo } from "@/domain/plan";
+import { esCadencia, OBJETIVOS, type Objetivo } from "@/domain/plan";
 
 export interface SesionOndulante {
   repMin: number;
@@ -64,6 +74,15 @@ export interface Prescripcion {
   maximoPorPerfil: number | null;
   /** Techo de RPE por jerarquía: J1 y J2 a RPE 9 (RIR 1). */
   rpeMaximoPorJerarquia: Partial<Record<Jerarquia, number>>;
+  /** Rangos semanales que cambian con el sexo y el objetivo (v9): pecho 4–8 en mujer. */
+  volumenPorPerfil: VolumenPorPerfil[];
+}
+
+export interface VolumenPorPerfil {
+  sexo: string;
+  objetivos: Objetivo[];
+  /** Por grupo de su tabla (`series_semanales`), como allí. */
+  series: Record<string, { min: number; max: number }>;
 }
 
 const PATRONES_PIERNA = ["squat_dominante_rodilla", "hip_hinge_dominante_cadera"];
@@ -174,6 +193,21 @@ export function validarPrescripcion(crudo: Crudo): string[] {
         if (typeof v !== "number" || v < 1 || v > 10) e.push(`El RPE máximo de J${j} se sale de 1–10.`);
       }
   }
+  const vpp = crudo.series_semanales_por_perfil;
+  if (vpp !== undefined) {
+    if (!Array.isArray(vpp)) e.push("Las series semanales por perfil no son una lista.");
+    else
+      vpp.forEach((f, i) => {
+        const donde = `Series semanales por perfil, fila ${i + 1}`;
+        if (!esObjeto(f) || typeof f.sexo !== "string") return void e.push(`${donde}: falta el sexo.`);
+        if (!Array.isArray(f.objetivos) || f.objetivos.some((o) => !(OBJETIVOS as readonly unknown[]).includes(o))) {
+          e.push(`${donde}: algún objetivo no existe.`);
+        }
+        if (!esObjeto(f.series) || Object.values(f.series).some((r) => !esObjeto(r) || !rangoValido(r.min, r.max))) {
+          e.push(`${donde}: cada grupo necesita su mínimo y su máximo.`);
+        }
+      });
+  }
   return e;
 }
 
@@ -220,7 +254,37 @@ export function leerPrescripcion(crudo: Crudo): Prescripcion {
         v,
       ]),
     ),
+    volumenPorPerfil: ((crudo.series_semanales_por_perfil as Crudo[] | undefined) ?? []).map((f) => ({
+      sexo: f.sexo as string,
+      objetivos: f.objetivos as Objetivo[],
+      series: f.series as Record<string, { min: number; max: number }>,
+    })),
   };
+}
+
+/**
+ * La tabla de series semanales de ESTE atleta: la del método con lo que cambia
+ * su perfil por encima. Una mujer en hipertrofia lleva pecho a 4–8 (v9).
+ */
+export function seriesSemanalesDelPerfil(
+  p: Prescripcion,
+  base: Record<string, { min: number; max: number }>,
+  sexo: string | null,
+  objetivo: Objetivo,
+): Record<string, { min: number; max: number }> {
+  const propias = p.volumenPorPerfil.filter((f) => f.sexo === sexo && f.objetivos.includes(objetivo));
+  return Object.assign({ ...base }, ...propias.map((f) => f.series));
+}
+
+/**
+ * RIR 0 en la última serie (v9): solo si la semana lo indica y el ejercicio es
+ * un J3 elegible. Las primeras series no cambian.
+ */
+export function rpeConFallo(
+  rpe: { primeras: number; ultima: number },
+  aplica: boolean,
+): { primeras: number; ultima: number } {
+  return aplica ? { primeras: rpe.primeras, ultima: 10 } : rpe;
 }
 
 /** La sesión A o B del ondulante, con las repeticiones de su objetivo si las tiene. */

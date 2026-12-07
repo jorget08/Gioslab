@@ -109,6 +109,8 @@ export interface Ejercicio {
   default_cadence?: string | null;
   /** Carga axial pesada: dos J1 axiales no van en la misma sesión (16-nov). */
   axial_load?: boolean | null;
+  /** J3 seguro para RIR 0 en la última serie (6-dic). */
+  rir0_eligible?: boolean | null;
   is_active: boolean;
 }
 

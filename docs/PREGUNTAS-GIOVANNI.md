@@ -1008,3 +1008,29 @@ Fuentes: sus mensajes del 19-nov, cuatro audios y
 5. Mujer: el desdoble de pierna en grupos, cuánto es el mínimo de cada uno, y qué objetivo baja pecho a 4–8.
 6. Cuáles son los "J3 seleccionados" que llegan a RIR 0.
 7. Repeticiones por objetivo: 8–12 / 12–15 del PDF contra 6–12 / 8–15 actuales, y mantenimiento 8–12.
+
+---
+
+## 6 de diciembre — su "Especificación de lógica de programación"
+
+Fuente: `Especificación de Lógica de Programación — GiosLab System® y Protocolo MEP®`.
+Contesta las 7 del 5-dic. Su regla de prioridad: ante cualquier diferencia,
+mandan los valores de ese documento.
+
+### ✅ Aplicado (método v9)
+
+| Qué dijo | Dónde quedó |
+|---|---|
+| Tracción de 5 días: un J3 de 2–3 series al cierre | `20261207090000_metodo_v9_j3_rir0_pecho_mujer.sql` (el día gana el patrón de aislamiento) |
+| Full Body de 3 días: no pasar de 6, pero siempre con J3 | `elegirDelDia`: un J2 cede su sitio, nunca el que compensa a un J1 |
+| Pecho 4–8 por defecto en mujer con hipertrofia o recomposición | método v9, `series_semanales_por_perfil` |
+| RIR 0 solo en la última serie de J3 monoarticulares seguros | `exercise_library.rir0_eligible` (22 ejercicios, editable en la ficha) y `rir0_j3` en la fila del modelo |
+
+### ⏳ Pendiente de él
+
+1. El modelo por Bloques no aparece: ¿desaparece o manda su tabla de 12 semanas?
+2. Qué modelo lleva cada objetivo por defecto, y si el ondulante de hipertrofia (6–8 / 10–12) se deja de usar.
+3. "3–4 series" / "2–3 series": qué decide el número.
+4. El "Lineal suave" de mantenimiento, y los descansos de mantenimiento (no los dio).
+5. El modulador 0,70–0,75: qué cifra y a quién (no registramos "fatiga alta").
+6. RIR 0: confirmar que quedan fuera Extensión Overhead en Polea, Patada de Tríceps en Polea, Patada de Glúteo en Multipower y los curl femorales con mancuerna y de pie.

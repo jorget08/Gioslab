@@ -75,6 +75,7 @@ export const ejercicioSchema = z.object({
     .optional()
     .transform((v) => v || undefined),
   axial: z.boolean().default(false),
+  rir0: z.boolean().default(false),
 
   activo: z.boolean().default(true),
 });

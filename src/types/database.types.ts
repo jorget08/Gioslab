@@ -684,6 +684,7 @@ export type Database = {
       exercise_library: {
         Row: {
           axial_load: boolean
+          rir0_eligible: boolean
           biomechanical_type: string | null
           complementary_pattern: string | null
           contraindications: Json
@@ -705,6 +706,7 @@ export type Database = {
         }
         Insert: {
           axial_load?: boolean
+          rir0_eligible?: boolean
           biomechanical_type?: string | null
           complementary_pattern?: string | null
           contraindications?: Json
@@ -726,6 +728,7 @@ export type Database = {
         }
         Update: {
           axial_load?: boolean
+          rir0_eligible?: boolean
           biomechanical_type?: string | null
           complementary_pattern?: string | null
           contraindications?: Json

@@ -41,6 +41,8 @@ export interface Candidato {
   /** La de su ficha (16-nov); `null` = la de su jerarquía. */
   cadencia: string | null;
   axial: boolean;
+  /** J3 seguro para llegar al fallo en la última serie (6-dic). */
+  rir0?: boolean;
 }
 
 /** Un candidato ya colocado en un día, con sus series antes de ajustar. */

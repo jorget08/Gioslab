@@ -172,6 +172,29 @@ export function elegirDelDia(
     meter(siguiente);
   }
 
+  // Día lleno y sin J3 (6-dic, el Full Body de 3 días): "no sumar un 7.º
+  // ejercicio… garantizando presencia de J3". Un J2 cede su sitio. No cede el
+  // que compensa a un J1 (su regla 2) mientras haya otro.
+  while (elegidos.filter((e) => e.jerarquia === 3).length < j3Minimo && elegidos.length >= cupo.max) {
+    const j2 = elegidos.filter((e) => e.jerarquia === 2 && !e.prioritario);
+    const compensaA = (e: Candidato) =>
+      elegidos.some((j1) => {
+        const falta = j1.jerarquia === 1 && j1.musculo === e.musculo ? perfilCompensatorio(j1.perfil) : null;
+        return falta !== null && falta.jerarquia === 2 && falta.perfil === e.perfil;
+      });
+    const cede = [...j2].reverse().find((e) => !compensaA(e)) ?? j2[j2.length - 1];
+    if (!cede) break;
+    elegidos.splice(elegidos.indexOf(cede), 1);
+    const resto = delDia.filter((c) => c.jerarquia === 3 && !yaHoy.has(c.nombre) && !vetado(c)).sort(orden);
+    const siguiente = resto.find((c) => !usados.has(c.nombre)) ?? resto[0];
+    if (!siguiente) {
+      elegidos.push(cede);
+      break;
+    }
+    yaHoy.delete(cede.nombre);
+    meter(siguiente);
+  }
+
   return elegidos;
 }
 

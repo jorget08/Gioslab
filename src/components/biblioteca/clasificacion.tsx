@@ -80,6 +80,10 @@ export function CamposClasificacion({
         <input type="checkbox" className="size-5" {...register("axial")} />
         Carga axial pesada: no va con otro J1 axial en la misma sesión
       </label>
+      <label className="flex min-h-11 cursor-pointer select-none items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5" {...register("rir0")} />
+        J3 seguro para RIR 0: la última serie puede ir al fallo en las semanas que lo indican
+      </label>
     </>
   );
 }
