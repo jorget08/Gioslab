@@ -12,7 +12,6 @@ import {
   seriesSemanalesDe,
   validarMetodo,
 } from "@/domain/metodo";
-import { bloquesDe, recortarModelo } from "@/domain/modelos";
 import { FICHA_PERIODIZACION } from "@/domain/plan";
 
 /**
@@ -161,21 +160,23 @@ describe("las cifras que cargó la 5.2 son las suyas", () => {
     }
   });
 
-  it("doble progresión del 2,5 al 5 % y descarga en la 4ª semana", () => {
+  it("doble progresión del 2,5 al 5 %, y sin supercompensación desde el 7-dic", () => {
     expect(BUENO.progresion.incremento_min_pct).toBe(2.5);
     expect(BUENO.progresion.incremento_max_pct).toBe(5);
     expect(BUENO.descarga.cada_semanas).toBe(4);
     expect(BUENO.descarga.cada_semanas_alternativa).toBe(6);
-    // 40–50 % de reducción y RPE 5–6, y después supercompensación: "se retorna
-    // a la carga con intención de superar los registros previos".
+    // 40–50 % de reducción y RPE 5–6. La supercompensación de después no cabe
+    // en sus 12 semanas con descarga en la 12 y "sin Semana 13".
     expect(BUENO.descarga.reduccion_volumen_pct).toBe(45);
-    expect(BUENO.descarga.supercompensacion_despues).toBe(true);
+    expect(BUENO.descarga.supercompensacion_despues).toBe(false);
   });
 
-  it("series por ejercicio, del plan que entregó a Diego", () => {
-    // Multiarticulares 4 series, aislamiento 3, sin una excepción en cinco días.
-    expect(BUENO.series_por_ejercicio.compuesto).toBe(4);
+  it("tres series efectivas y una de aproximación solo en el primer ejercicio (audios del 7-dic)", () => {
+    // El plan de Diego traía 4 en los multiarticulares: era 1 de aproximación + 3.
+    expect(BUENO.series_por_ejercicio.compuesto).toBe(3);
     expect(BUENO.series_por_ejercicio.aislamiento).toBe(3);
+    expect(BUENO.series_por_ejercicio.calentamiento_primer_ejercicio).toBe(1);
+    expect(BUENO.series_por_ejercicio.calentamiento_compuesto).toBe(0);
   });
 
   it("los títulos de la semana son suyos, palabra por palabra", () => {
@@ -287,7 +288,7 @@ describe("leerMetodo", () => {
     const m = leerMetodo(BUENO)!;
     expect(m.parametros.fuerza.repMin).toBe(3);
     expect(m.parametros.fuerza.descansoMaxSeg).toBe(300);
-    expect(m.seriesPorEjercicio.calentamientoCompuesto).toBe(2);
+    expect(m.seriesPorEjercicio.calentamientoPrimero).toBe(1);
     expect(m.descarga.cadaSemanas).toBe(4);
     expect(m.fases.preparacion.bloques).toHaveLength(2);
   });
@@ -373,28 +374,23 @@ describe("modelos con bloques y periodización por meta (v5, 3-nov; v6, 9-nov)",
     expect(periodizacionPara(metodo, "hipertrofia", "Avanzado", "Hipertrofia (Masa Muscular)")).toBe("bloques");
   });
 
-  it("los bloques del modelo salen en orden con su mínimo", () => {
-    expect(bloquesDe(metodo.modelos.bloques!)).toEqual([
-      { nombre: "Acumulación", semanas: 4, minimo: 3, descarga: false },
-      { nombre: "Transmutación", semanas: 4, minimo: 3, descarga: false },
-      { nombre: "Intensificación", semanas: 4, minimo: 2, descarga: false },
-      { nombre: "Descarga", semanas: 1, minimo: 0, descarga: true },
-    ]);
+  it("los seis modelos son de 12 semanas con la descarga en la 12 (6 y 7-dic)", () => {
+    for (const p of ["lineal", "ondulante", "ondulante_hipertrofia", "bloques", "atr", "lineal_suave"] as const) {
+      const semanas = metodo.modelos[p]!.semanas;
+      expect(semanas).toHaveLength(12);
+      expect(semanas.map((x) => x.descarga)).toEqual([...Array(11).fill(false), true]);
+    }
+    expect(metodo.modelos.bloques!.semanas.at(-1)).toMatchObject({ series: 2, repMin: 8, repMax: 10, rpeUltima: 6.5, bloque: "Descarga" });
   });
 
-  it("la descarga de bloques se puede quitar: mínimo 0 (v6, 9-nov)", () => {
-    const sin = recortarModelo(metodo.modelos.bloques!, { Descarga: 0 });
-    expect(sin.semanas).toHaveLength(12);
-    expect(sin.semanas.some((s) => s.descarga)).toBe(false);
-    expect(metodo.modelos.bloques!.semanas.at(-1)).toMatchObject({ series: 2, repMin: 3, repMax: 6, rpeUltima: 6, descarga: true, bloque: "Descarga" });
-  });
-
-  it("la Realización del ATR sube a RPE 9 y 9,5 (v6, 9-nov)", () => {
+  it("la Realización del ATR sube el techo a 9,5, y su S11 es de 1–2 solo en un avanzado (6-dic)", () => {
     const atr = metodo.modelos.atr!.semanas;
-    expect(atr.slice(4).map((s) => [s.bloque, s.series, s.rpeUltima])).toEqual([
-      ["Realización", 3, 9],
-      ["Realización", 1, 9.5],
+    expect(atr.slice(8, 11).map((s) => [s.bloque, s.series, s.rpeUltima, s.techoRpe])).toEqual([
+      ["Realización", 3, 9.5, 9.5],
+      ["Realización", 3, 9.5, 9.5],
+      ["Realización", 2, 9.5, 9.5],
     ]);
+    expect(atr[10].porNivel).toEqual({ Avanzado: { repMin: 1, repMax: 2 } });
   });
 
   it("la cadencia por defecto es 3010 y una mal escrita se rechaza (v6, 9-nov)", () => {
@@ -404,20 +400,13 @@ describe("modelos con bloques y periodización por meta (v5, 3-nov; v6, 9-nov)",
     ).toContain('"fuerza": la cadencia son cuatro cifras, como 3010.');
   });
 
-  it("recortar quita las últimas semanas de cada bloque y respeta mínimo y tope", () => {
-    const m = recortarModelo(metodo.modelos.bloques!, { Acumulación: 9, Transmutación: 3, Intensificación: 0 });
-    expect(m.semanas.map((s) => s.bloque![0]).join("")).toBe("AAAATTTIID");
-    // La primera de Acumulación es la de entrada (RPE 7) y se conserva.
-    expect(m.semanas[0].rpeUltima).toBe(7);
-  });
-
-  it("un mínimo de un bloque que no existe o mayor que el bloque se rechaza", () => {
+  it("una sesión del ondulante o unas repeticiones por nivel mal escritas se rechazan", () => {
     expect(
-      validarMetodo(con((x) => ((x as unknown as Mutable).modelos.bloques.minimo_por_bloque = { Taper: 1 }))),
-    ).toContain('El modelo "bloques" no tiene ningún bloque "Taper".');
+      validarMetodo(con((x) => ((x as unknown as Mutable).modelos.ondulante.sesiones = { A: { nombre: "mecánica", rep_min: 10, rep_max: 8 } }))),
+    ).toContain('El modelo "ondulante": la sesión A necesita nombre y un rango de repeticiones válido.');
     expect(
-      validarMetodo(con((x) => ((x as unknown as Mutable).modelos.bloques.minimo_por_bloque = { Acumulación: 5 }))),
-    ).toContain('El modelo "bloques": el mínimo del bloque "Acumulación" tiene que ir de 0 a 4.');
+      validarMetodo(con((x) => (((x as unknown as Mutable).modelos.atr.semanas as unknown as Record<string, unknown>[])[0].por_nivel = { Avanzado: { rep_min: 3 } }))),
+    ).toContain('Modelo "atr", semana 1: las repeticiones por nivel no son válidas.');
   });
 
   it("una meta que apunta a un modelo desconocido se rechaza", () => {

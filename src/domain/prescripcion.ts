@@ -296,14 +296,16 @@ export function sesionOndulante(p: Prescripcion, letra: "A" | "B", objetivo: Obj
 
 /**
  * El RPE con el techo de su jerarquía. Se recortan las dos —primeras y
- * última—, así que el orden (última ≥ primeras) se mantiene.
+ * última—, así que el orden (última ≥ primeras) se mantiene. Una semana con
+ * techo propio (el ATR de realización, a 9,5) lo sustituye.
  */
 export function rpeConTecho(
   p: Prescripcion,
   rpe: { primeras: number; ultima: number },
   jerarquia: Jerarquia | null,
+  techoSemana?: number,
 ): { primeras: number; ultima: number } {
-  const techo = jerarquia ? p.rpeMaximoPorJerarquia[jerarquia] : undefined;
+  const techo = techoSemana ?? (jerarquia ? p.rpeMaximoPorJerarquia[jerarquia] : undefined);
   if (techo === undefined) return rpe;
   return { primeras: Math.min(rpe.primeras, techo), ultima: Math.min(rpe.ultima, techo) };
 }

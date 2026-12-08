@@ -634,36 +634,43 @@ describe("un principiante entra en lineal, y el plan es lineal de verdad", () =>
 
   it("el método activo se lee entero", () => {
     expect(ACTIVO).not.toBeNull();
-    expect(ACTIVO.periodizacionPorNivel).toEqual({ Principiante: "lineal", Avanzado: "bloques" });
+    // 7-dic: manda el nivel.
+    expect(ACTIVO.periodizacionPorNivel).toEqual({ Principiante: "lineal", Intermedio: "ondulante", Avanzado: "bloques" });
   });
 
-  it("Principiante con objetivo hipertrofia → lineal; Intermedio → el de su objetivo", () => {
+  it("Principiante con objetivo hipertrofia → lineal; Intermedio → ondulante", () => {
     // Lo que reportó: un principiante le salía en ondulante.
     expect(generar("Principiante").plan!.periodizacion).toBe("lineal");
     expect(generar("Intermedio").plan!.periodizacion).toBe("ondulante");
   });
 
-  it("las seis semanas siguen su tabla del PDF de mesociclos", () => {
-    const { plan } = generar("Principiante");
+  it("las doce semanas siguen su tabla del 6-dic", () => {
+    const { plan } = generar("Principiante", 12);
     const resumen = plan!.semanas.map((s) => {
       const e = s.dias[0].central.ejercicios[0];
       return [s.tipo, e.seriesEfectivas, e.repMin, e.repMax, e.rpeUltima];
     });
     expect(resumen).toEqual([
-      ["carga", 3, 10, 12, 6],
-      ["carga", 3, 10, 12, 6.5],
-      ["carga", 3, 8, 10, 7],
-      ["carga", 4, 8, 8, 7.5],
-      ["carga", 4, 6, 8, 8],
-      ["descarga", 2, 8, 8, 6],
+      ["carga", 3, 12, 12, 7.5],
+      ["carga", 3, 12, 12, 8],
+      ["carga", 4, 10, 12, 8],
+      ["carga", 4, 10, 10, 8.5],
+      ["carga", 3, 8, 10, 8],
+      ["carga", 4, 8, 10, 8.5],
+      ["carga", 4, 8, 8, 9],
+      ["carga", 4, 6, 8, 9],
+      ["carga", 3, 6, 8, 9],
+      ["carga", 3, 6, 6, 9],
+      ["carga", 3, 6, 6, 9],
+      ["descarga", 2, 8, 10, 6.5],
     ]);
+    expect(validarPlan(plan!)).toEqual([]);
   });
 
-  it("un plan más largo que su tabla vuelve a empezar el mesociclo", () => {
-    const { plan } = generar("Principiante", 8);
-    expect(plan!.semanas[6].dias[0].central.ejercicios[0].rpeUltima).toBe(6);
-    expect(plan!.semanas[6].tipo).toBe("carga");
-    expect(validarPlan(plan!)).toEqual([]);
+  it("no existe la semana 13 (6-dic)", () => {
+    const { plan, errores } = generar("Principiante", 13);
+    expect(plan).toBeNull();
+    expect(errores.join(" ")).toContain("no existe la semana 13");
   });
 
   it("el entrenador puede forzar otro modelo (§3.6)", () => {
@@ -714,46 +721,30 @@ describe("bloques en tres fases, ATR y pierna sin tren superior (método v5, 3-n
     expect(generar(12).plan!.periodizacion).toBe("bloques");
   });
 
-  it("doce semanas en Acumulación, Transmutación e Intensificación, con las cifras de su PDF", () => {
+  it("doce semanas: Acumulación, Transmutación, Intensificación y descarga, con las cifras del 7-dic", () => {
     const { plan } = generar(12);
     expect(plan!.semanas.map((s) => s.bloque)).toEqual([
       ...Array(4).fill("Acumulación"),
       ...Array(4).fill("Transmutación"),
-      ...Array(4).fill("Intensificación"),
+      ...Array(3).fill("Intensificación"),
+      "Descarga",
     ]);
     const e = (n: number) => plan!.semanas[n].dias[0].central.ejercicios[0];
-    expect([e(1).seriesEfectivas, e(1).repMin, e(1).repMax, e(1).rpeUltima]).toEqual([4, 8, 12, 8]);
-    expect([e(4).seriesEfectivas, e(4).repMin, e(4).repMax, e(4).rpeUltima]).toEqual([4, 4, 8, 9]);
+    expect([e(1).seriesEfectivas, e(1).repMin, e(1).repMax, e(1).rpeUltima]).toEqual([3, 10, 12, 8.5]);
+    expect([e(4).seriesEfectivas, e(4).repMin, e(4).repMax, e(4).rpeUltima]).toEqual([3, 6, 8, 9]);
+    expect([e(8).seriesEfectivas, e(8).repMin, e(8).repMax, e(8).rpeUltima]).toEqual([3, 5, 6, 9]);
     expect(validarPlan(plan!)).toEqual([]);
   });
 
-  it("el entrenador acorta un bloque y se quitan sus últimas semanas", () => {
-    // "Hay avanzados que necesitan dos o tres semanas de intensificación."
-    const { plan } = generar(10, {}, { semanasPorBloque: { Intensificación: 2 } });
-    expect(plan!.semanas).toHaveLength(10);
-    expect(plan!.semanas.filter((s) => s.bloque === "Intensificación")).toHaveLength(2);
-    expect(plan!.semanas[8].bloque).toBe("Intensificación");
-  });
-
-  it("no se acorta por debajo del mínimo: de 8 a 12 semanas", () => {
-    const { plan } = generar(8, {}, { semanasPorBloque: { Acumulación: 1, Transmutación: 1, Intensificación: 1 } });
-    expect(plan!.semanas.map((s) => s.bloque)).toEqual([
-      ...Array(3).fill("Acumulación"),
-      ...Array(3).fill("Transmutación"),
-      ...Array(2).fill("Intensificación"),
-    ]);
-  });
-
-  it("Rendimiento Deportivo → ATR de 6 semanas, sea cual sea su nivel", () => {
-    // "Ese esquema del PDF es para cualquier deporte… aplícalo a nivel general."
-    for (const experience_level of ["Intermedio", "Avanzado", "Deportista"]) {
-      const { plan } = generar(6, { training_goal: "Rendimiento Deportivo", experience_level });
+  it("Rendimiento Deportivo → ATR de 12 semanas, sea cual sea su nivel; 1–2 reps en S11 solo si es avanzado", () => {
+    for (const [experience_level, reps] of [["Intermedio", [2, 3]], ["Avanzado", [1, 2]], ["Deportista", [2, 3]]] as const) {
+      const { plan } = generar(12, { training_goal: "Rendimiento Deportivo", experience_level });
       expect(plan!.periodizacion).toBe("atr");
       expect(plan!.semanas.map((s) => s.bloque)).toEqual([
-        "Acumulación", "Acumulación", "Transformación", "Transformación", "Realización", "Realización",
+        ...Array(4).fill("Acumulación"), ...Array(4).fill("Transformación"), ...Array(3).fill("Realización"), "Descarga",
       ]);
-      const ultima = plan!.semanas[5].dias[0].central.ejercicios[0];
-      expect([ultima.seriesEfectivas, ultima.repMin, ultima.repMax]).toEqual([1, 1, 1]);
+      const s11 = plan!.semanas[10].dias[0].central.ejercicios[0];
+      expect([s11.seriesEfectivas, s11.repMin, s11.repMax]).toEqual([2, ...reps]);
     }
   });
 
@@ -775,30 +766,26 @@ describe("bloques en tres fases, ATR y pierna sin tren superior (método v5, 3-n
     }
   });
 
-  it("bloques cierra con una semana de descarga que el entrenador puede quitar (v6, 9-nov)", () => {
-    // "Esto está full, solo faltaría la descarga."
-    const { plan } = generar(13);
-    const ultima = plan!.semanas[12];
+  it("bloques cierra con su descarga en la 12 (7-dic)", () => {
+    const { plan } = generar(12);
+    const ultima = plan!.semanas[11];
     expect([ultima.tipo, ultima.bloque]).toEqual(["descarga", "Descarga"]);
     const e = ultima.dias[0].central.ejercicios[0];
-    expect([e.seriesEfectivas, e.repMin, e.repMax, e.rpeUltima]).toEqual([2, 3, 6, 6]);
-    expect(ultima.dias[0].notas![0]).toBe("Semana 13 · descarga: 2 series de 3–6 a RPE 6 (RIR 4).");
+    expect([e.seriesEfectivas, e.repMin, e.repMax, e.rpeUltima]).toEqual([2, 8, 10, 6.5]);
+    expect(ultima.dias[0].notas![0]).toBe("Semana 12 · descarga: 2 series de 8–10 a RPE 6.5 (RIR 3.5).");
     expect(validarPlan(plan!)).toEqual([]);
-
-    const sin = generar(12, {}, { semanasPorBloque: { Descarga: 0 } }).plan!;
-    expect(sin.semanas.some((s) => s.tipo === "descarga")).toBe(false);
   });
 
-  it("la nota de la semana dice el RPE y su RIR, y la Realización del ATR va a 9 y 9,5 (v6, 9-nov)", () => {
-    expect(generar(13).plan!.semanas[0].dias[0].notas![0]).toBe(
-      "Semana 1 · bloque Acumulación: 3 series de 8–12 a RPE 7 (RIR 3).",
+  it("la nota de la semana dice el RPE y su RIR, y la Realización del ATR va a 9,5", () => {
+    expect(generar(12).plan!.semanas[0].dias[0].notas![0]).toBe(
+      "Semana 1 · bloque Acumulación: 3 series de 10–12 a RPE 8.5 (RIR 1.5).",
     );
-    const atr = generar(6, { training_goal: "Rendimiento Deportivo" }).plan!;
-    expect(atr.semanas.slice(4).map((s) => s.dias[0].central.ejercicios[0].rpeUltima)).toEqual([9, 9.5]);
+    const atr = generar(12, { training_goal: "Rendimiento Deportivo" }).plan!;
+    expect(atr.semanas.slice(8, 11).map((s) => s.dias[0].central.ejercicios[0].rpeUltima)).toEqual([9.5, 9.5, 9.5]);
   });
 
   it("cadencia por jerarquía y concéntrica explosiva en Intensificación (v7, 16-nov)", () => {
-    const { plan } = generar(13);
+    const { plan } = generar(12);
     const de = (semana: number) => plan!.semanas[semana - 1].dias.flatMap((d) => d.central.ejercicios);
     // La biblioteca de prueba no trae jerarquías: cae a la del objetivo.
     expect(new Set(de(1).map((e) => e.cadencia))).toEqual(new Set(["3010"]));

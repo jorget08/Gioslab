@@ -24,6 +24,7 @@ import {
   leerPlan,
   validarPlan,
   type Objetivo,
+  type Periodizacion,
   type Plan,
 } from "@/domain/plan";
 import {
@@ -86,7 +87,7 @@ function PlanDelAtleta() {
   const [dias, setDias] = useState(4);
   const [semanas, setSemanas] = useState(5);
   const [objetivo, setObjetivo] = useState<Objetivo | "">("");
-  const [porBloque, setPorBloque] = useState<Record<string, number>>({});
+  const [periodizacion, setPeriodizacion] = useState<Periodizacion | "">("");
   const [trabajando, setTrabajando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [sucio, setSucio] = useState(false);
@@ -157,10 +158,9 @@ function PlanDelAtleta() {
   const desactualizado = Boolean(
     fila && carga?.criteriosDesde && fila.created_at < carga.criteriosDesde,
   );
-  // El modelo que le tocaría HOY. Si su nivel o su meta cambiaron después de
-  // generar, la cabecera dice el modelo del plan guardado y el formulario el
-  // nuevo: Giovanni lo vio el 3-nov ("Ondulante · 5 semanas" arriba y Bloques
-  // abajo) y lo leyó como un fallo. Se dice en claro.
+  // El modelo que le tocaría HOY. Si su nivel o su meta cambiaron, la cabecera
+  // dice el del plan guardado y el formulario el nuevo: Giovanni lo leyó como
+  // un fallo el 3-nov. Se dice en claro.
   const objetivoHoy =
     (carga?.metodo && carga.atleta ? objetivoDeMeta(carga.metodo, carga.atleta.training_goal) : null) ??
     plan?.objetivo ??
@@ -188,7 +188,7 @@ function PlanDelAtleta() {
         diasPorSemana: dias,
         semanas,
         objetivo: objetivo === "" ? undefined : objetivo,
-        semanasPorBloque: porBloque,
+        periodizacion: periodizacion === "" ? undefined : periodizacion,
       },
     });
 
@@ -355,12 +355,12 @@ function PlanDelAtleta() {
           dias={dias}
           semanas={semanas}
           objetivo={objetivo}
-          porBloque={porBloque}
+          periodizacion={periodizacion}
           trabajando={trabajando}
           onDias={setDias}
           onSemanas={setSemanas}
           onObjetivo={setObjetivo}
-          onPorBloque={setPorBloque}
+          onPeriodizacion={setPeriodizacion}
           onGenerar={generar}
         />
       )}

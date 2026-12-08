@@ -12,6 +12,9 @@
  * eso es lo que se carga aquí. Como el resto del método, la tabla es DATO
  * (`training_methods.method_data.modelos`) y la edita él (§3.1). Aquí solo se
  * lee con desconfianza.
+ *
+ * Desde el 7-dic todos los modelos son de 12 semanas con descarga en la 12, y
+ * "no existe Semana 13": ya no se acortan bloques ni se repite la tabla.
  */
 
 import { PERIODIZACIONES, type Periodizacion } from "@/domain/plan";
@@ -34,26 +37,30 @@ export interface SemanaModelo {
   bloque?: string;
   /** Semana con RIR 0 en la última serie de los J3 elegibles (6-dic). */
   rir0J3?: boolean;
+  /**
+   * El techo de RPE de esa semana, por encima del de su jerarquía. El ATR de
+   * realización va a 9,5 aunque un J1 no pase de RPE 9 el resto del año.
+   */
+  techoRpe?: number;
+  /** Repeticiones propias de un nivel: el ATR de S11 hace 1–2 solo en un avanzado. */
+  porNivel?: Record<string, { repMin: number; repMax: number }>;
+}
+
+/** Una sesión del ondulante con tabla: sus repeticiones y cómo se llama. */
+export interface SesionModelo {
+  nombre: string;
+  repMin: number;
+  repMax: number;
 }
 
 export interface Modelo {
   semanas: SemanaModelo[];
   /**
-   * Cuántas semanas puede llegar a tener cada bloque como poco (3-nov). Él:
-   * "hay avanzados que necesitan dos o tres semanas de intensificación… poder
-   * seleccionar eso". El entrenador acorta un bloque hasta aquí; sin la clave,
-   * el bloque no se acorta.
+   * Las dos sesiones del ondulante (7-dic): la mecánica y la metabólica del DUP,
+   * o la pesada y la de estiramiento del de hipertrofia. Sus repeticiones
+   * mandan sobre las de la fila; la cadencia sigue saliendo de `ondulante_diario`.
    */
-  minimoPorBloque: Record<string, number>;
-}
-
-/** Un bloque del modelo, en orden, con cuántas semanas trae y cuántas admite. */
-export interface BloqueModelo {
-  nombre: string;
-  semanas: number;
-  minimo: number;
-  /** Todas sus semanas son de descarga: se rotula "Descarga", no "Bloque N". */
-  descarga: boolean;
+  sesiones?: { A: SesionModelo; B: SesionModelo };
 }
 
 type Crudo = Record<string, unknown>;
@@ -93,22 +100,16 @@ export function validarModelos(crudo: Crudo): string[] {
       e.push(`El modelo "${nombre}" no tiene semanas.`);
       continue;
     }
-    const porBloque = new Map<string, number>();
-    for (const s of semanas) {
-      if (esObjeto(s) && typeof s.bloque === "string") porBloque.set(s.bloque, (porBloque.get(s.bloque) ?? 0) + 1);
-    }
-    const minimos = esObjeto(m) ? m.minimo_por_bloque : undefined;
-    if (minimos !== undefined) {
-      if (!esObjeto(minimos)) e.push(`El modelo "${nombre}": el mínimo por bloque no es un objeto.`);
-      else
-        for (const [bloque, minimo] of Object.entries(minimos)) {
-          const total = porBloque.get(bloque);
-          if (total === undefined) e.push(`El modelo "${nombre}" no tiene ningún bloque "${bloque}".`);
-          // 0 vale: es la descarga que el entrenador puede quitar (9-nov).
-          else if (!Number.isInteger(minimo) || (minimo as number) < 0 || (minimo as number) > total) {
-            e.push(`El modelo "${nombre}": el mínimo del bloque "${bloque}" tiene que ir de 0 a ${total}.`);
-          }
+    const sesiones = esObjeto(m) ? m.sesiones : undefined;
+    if (sesiones !== undefined) {
+      for (const letra of ["A", "B"] as const) {
+        const x = esObjeto(sesiones) && esObjeto(sesiones[letra]) ? sesiones[letra] : null;
+        const repMin = num(x?.rep_min);
+        const repMax = num(x?.rep_max);
+        if (!x || typeof x.nombre !== "string" || repMin === null || repMax === null || repMin < 1 || repMin > repMax) {
+          e.push(`El modelo "${nombre}": la sesión ${letra} necesita nombre y un rango de repeticiones válido.`);
         }
+      }
     }
     semanas.forEach((s, i) => {
       const donde = `Modelo "${nombre}", semana ${i + 1}`;
@@ -132,6 +133,20 @@ export function validarModelos(crudo: Crudo): string[] {
       }
       if (f.rir0_j3 !== undefined && typeof f.rir0_j3 !== "boolean") {
         e.push(`${donde}: el RIR 0 en J3 es sí o no.`);
+      }
+      if (f.techo_rpe !== undefined) {
+        const t = num(f.techo_rpe);
+        if (t === null || t < 1 || t > 10) e.push(`${donde}: el techo de RPE se sale de 1–10.`);
+      }
+      if (f.por_nivel !== undefined) {
+        const ok =
+          esObjeto(f.por_nivel) &&
+          Object.values(f.por_nivel).every((r) => {
+            const lo = esObjeto(r) ? num(r.rep_min) : null;
+            const hi = esObjeto(r) ? num(r.rep_max) : null;
+            return lo !== null && hi !== null && lo >= 1 && lo <= hi;
+          });
+        if (!ok) e.push(`${donde}: las repeticiones por nivel no son válidas.`);
       }
       const rpe1 = num(f.rpe_primeras);
       const rpe2 = num(f.rpe_ultima);
@@ -164,10 +179,27 @@ export function leerModelos(crudo: Crudo): {
         if (rpe2 !== null) fila.rpeUltima = rpe2;
         if (typeof s.bloque === "string") fila.bloque = s.bloque;
         if (s.rir0_j3 === true) fila.rir0J3 = true;
+        if (num(s.techo_rpe) !== null) fila.techoRpe = s.techo_rpe as number;
+        if (esObjeto(s.por_nivel)) {
+          fila.porNivel = Object.fromEntries(
+            Object.entries(s.por_nivel).map(([nivel, r]) => [
+              nivel,
+              { repMin: (r as Crudo).rep_min as number, repMax: (r as Crudo).rep_max as number },
+            ]),
+          );
+        }
         return fila;
       }),
-      minimoPorBloque: ((m as Crudo).minimo_por_bloque as Record<string, number> | undefined) ?? {},
     };
+    const ses = (m as Crudo).sesiones as Record<"A" | "B", Crudo> | undefined;
+    if (ses) {
+      const leer = (x: Crudo): SesionModelo => ({
+        nombre: x.nombre as string,
+        repMin: x.rep_min as number,
+        repMax: x.rep_max as number,
+      });
+      modelos[nombre as Periodizacion]!.sesiones = { A: leer(ses.A), B: leer(ses.B) };
+    }
   }
   return {
     periodizacionPorNivel: (crudo.periodizacion_por_nivel as Record<string, Periodizacion> | undefined) ?? {},
@@ -176,50 +208,16 @@ export function leerModelos(crudo: Crudo): {
   };
 }
 
-/**
- * La fila que le toca a la semana N. Pasada la última se vuelve a empezar: un
- * plan más largo que su tabla es otro mesociclo igual, no una semana inventada.
- */
+/** La fila que le toca a la semana N (desde 1). No hay semana 13: el generador lo impide antes. */
 export function semanaDelModelo(modelo: Modelo, n: number): SemanaModelo {
-  return modelo.semanas[(n - 1) % modelo.semanas.length];
+  return modelo.semanas[Math.min(n, modelo.semanas.length) - 1];
 }
 
-/** Los bloques del modelo en su orden. Vacío si sus semanas no los nombran. */
-export function bloquesDe(modelo: Modelo): BloqueModelo[] {
-  const bloques: BloqueModelo[] = [];
-  for (const s of modelo.semanas) {
-    if (!s.bloque) continue;
-    const b = bloques.find((x) => x.nombre === s.bloque);
-    if (b) {
-      b.semanas += 1;
-      b.descarga &&= s.descarga;
-    } else bloques.push({ nombre: s.bloque, semanas: 1, minimo: 0, descarga: s.descarga });
-  }
-  for (const b of bloques) b.minimo = modelo.minimoPorBloque[b.nombre] ?? b.semanas;
-  return bloques;
-}
-
-/**
- * El modelo con los bloques acortados a lo que eligió el entrenador.
- *
- * Se quitan las ÚLTIMAS semanas de cada bloque: lo que se recorta es cuánto
- * dura esa fase, no cómo empieza. Lo que pida por debajo del mínimo o por
- * encima de lo que trae la tabla se lleva a esos topes.
- */
-export function recortarModelo(modelo: Modelo, porBloque: Record<string, number>): Modelo {
-  const quedan = new Map(
-    bloquesDe(modelo).map((b) => [
-      b.nombre,
-      Math.min(b.semanas, Math.max(b.minimo, Math.round(porBloque[b.nombre] ?? b.semanas))),
-    ]),
-  );
-  const vistas = new Map<string, number>();
-  const semanas = modelo.semanas.filter((s) => {
-    if (!s.bloque) return true;
-    const n = (vistas.get(s.bloque) ?? 0) + 1;
-    vistas.set(s.bloque, n);
-    return n <= (quedan.get(s.bloque) ?? n);
-  });
-  // Un modelo sin semanas no es un mesociclo más corto, es ninguno.
-  return semanas.length > 0 ? { ...modelo, semanas } : modelo;
+/** Las repeticiones de la fila para ese atleta: las de su nivel, si la fila las tiene. */
+export function repsDeLaFila(
+  fila: SemanaModelo,
+  nivel: string | null | undefined,
+): { repMin?: number; repMax?: number } {
+  const propias = nivel ? fila.porNivel?.[nivel] : undefined;
+  return propias ?? { repMin: fila.repMin, repMax: fila.repMax };
 }

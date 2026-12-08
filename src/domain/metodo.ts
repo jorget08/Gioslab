@@ -88,6 +88,8 @@ export interface SeriesPorEjercicio {
   maximo: number;
   calentamientoCompuesto: number;
   calentamientoAislamiento: number;
+  /** 7-dic: una serie de aproximación solo en el primer ejercicio del día. */
+  calentamientoPrimero?: number;
 }
 
 /**
@@ -434,6 +436,9 @@ export function leerMetodo(crudo: unknown): Metodo | null {
       maximo: spe.maximo as number,
       calentamientoCompuesto: (spe.calentamiento_compuesto as number) ?? 0,
       calentamientoAislamiento: (spe.calentamiento_aislamiento as number) ?? 0,
+      ...(num(spe.calentamiento_primer_ejercicio) !== null
+        ? { calentamientoPrimero: spe.calentamiento_primer_ejercicio as number }
+        : {}),
     },
     ejerciciosPorDia: { min: epd.min as number, max: epd.max as number },
     progresion: {

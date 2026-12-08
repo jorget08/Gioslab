@@ -46,13 +46,18 @@ import { esJerarquia, j3AntesDeJ1, type Jerarquia } from "@/domain/jerarquias";
  * Cada uno los nombra a su manera y las dos formas se conservan en la ficha,
  * porque las dos son suyas.
  *
- * ⚠️ LO QUE ESTO **NO** DECIDE: cuál le toca a cada atleta. Su anexo los asigna
- * por NIVEL (principiante/intermedio/avanzado) y su formulario los describe por
- * OBJETIVO (recomposición, corrección de rezagos). Los dos ejes existen en
- * `athletes` —`experience_level` y `training_goal`— y cuál manda cuando chocan
- * es pregunta abierta de 5.2. Aquí solo se nombra el catálogo.
+ * Cuál le toca a cada atleta lo dice el método (`periodizacionPara`): desde el
+ * 7-dic, el nivel, salvo Rendimiento Deportivo (ATR) y Mantenimiento (su tabla).
+ * Aquí solo se nombra el catálogo.
  */
-export const PERIODIZACIONES = ["lineal", "ondulante", "bloques", "atr"] as const;
+export const PERIODIZACIONES = [
+  "lineal",
+  "ondulante",
+  "ondulante_hipertrofia",
+  "bloques",
+  "atr",
+  "lineal_suave",
+] as const;
 export type Periodizacion = (typeof PERIODIZACIONES)[number];
 
 export const FICHA_PERIODIZACION: Record<
@@ -67,7 +72,14 @@ export const FICHA_PERIODIZACION: Record<
   ondulante: {
     nombre: "Ondulante",
     comoLaLlama: "Ondulante (DUP/WUP)",
-    cuando: "Intermedios. La carga y las repeticiones fluctúan por sesión o por semana.",
+    cuando: "Intermedios. Sesiones mecánicas (8–10) y metabólicas (12–15) en la misma semana.",
+  },
+  // 7-dic: el ondulante de 6–8 / 10–12 "no se elimina… permanece disponible en
+  // el selector manual del entrenador", pero ya no lo asigna el motor.
+  ondulante_hipertrofia: {
+    nombre: "Ondulante de hipertrofia",
+    comoLaLlama: "Ondulante de Hipertrofia (6–8 / 10–12)",
+    cuando: "Solo si lo elige el entrenador, para intermedios o avanzados.",
   },
   // Separado del ATR el 27-oct: "el avanzado es por bloques, de 8 a 12
   // semanas, muy parecido a tu app". Hasta entonces el catálogo los mezclaba
@@ -75,12 +87,17 @@ export const FICHA_PERIODIZACION: Record<
   bloques: {
     nombre: "Bloques",
     comoLaLlama: "Bloques Modificados · Acumulación → Transmutación → Intensificación",
-    cuando: "Avanzados. Mesociclo de 8 a 12 semanas en tres bloques; el entrenador elige cuántas lleva cada uno.",
+    cuando: "Avanzados. Doce semanas en tres bloques y descarga en la 12.",
   },
   atr: {
     nombre: "ATR",
     comoLaLlama: "ATR Restringido · Acumulación, Transformación y Realización",
-    cuando: "Rendimiento deportivo: fuerza y potencia en sala, de complemento al entrenamiento del deporte.",
+    cuando: "Solo Rendimiento Deportivo: el motor no se lo asigna a un usuario recreativo (7-dic).",
+  },
+  lineal_suave: {
+    nombre: "Lineal suave",
+    comoLaLlama: "Mantenimiento · Lineal suave",
+    cuando: "Mantenimiento: 8–12 repeticiones a RPE 7–8, sin llegar nunca al fallo.",
   },
 };
 

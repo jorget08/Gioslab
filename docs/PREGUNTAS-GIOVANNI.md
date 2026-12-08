@@ -1034,3 +1034,80 @@ mandan los valores de ese documento.
 4. El "Lineal suave" de mantenimiento, y los descansos de mantenimiento (no los dio).
 5. El modulador 0,70–0,75: qué cifra y a quién (no registramos "fatiga alta").
 6. RIR 0: confirmar que quedan fuera Extensión Overhead en Polea, Patada de Tríceps en Polea, Patada de Glúteo en Multipower y los curl femorales con mancuerna y de pie.
+
+## 7 de diciembre — su "Resumen Ejecutivo de Cierre" y la rutina provisional
+
+Fuentes: `Resumen Ejecutivo de Cierre — Reglas Finales del Motor GiosLab
+System®`, un audio sobre las series del J1 y un mensaje sobre la rutina
+genérica rápida. Contesta las 6 del 6-dic.
+
+### ✅ Lo que cierra
+
+| Pregunta del 6-dic | Su respuesta | Commit |
+|---|---|---|
+| 1. Bloques | Por defecto para **Avanzado**: S1–S4 3–4 × 10–12 RPE 7,5–8,5 · S5–S8 3–4 × 6–8 RPE 8–9 · S9–S11 3 × 5–6 RPE 8,5–9 · S12 descarga 2 × 8–10 RPE 6–6,5. **ATR solo para Deportistas/Rendimiento** | 2 |
+| 2. Modelo por defecto | Principiante → Lineal · Intermedio → Ondulante (DUP) · Avanzado → Bloques · Rendimiento → ATR. Descarga obligatoria en S12. Ondulante de hipertrofia (6–8 / 10–12) **solo en el selector manual** | 2 |
+| 3. "3–4" / "2–3" series | J1 el valor alto · J2 3 o 4 según lo que falte para el objetivo semanal · J3 el bajo · Principiante el mínimo en todas | 2 |
+| 4. Mantenimiento | Tabla propia de 12 semanas: S1–S2 3 × 10–12 RPE 7–7,5 · S3–S4 3 × 10 RPE 7,5–8 · S5–S8 3 × 8–10 RPE 7 → 8 · S9–S11 3 × 10 RPE 7,5–8, nunca RIR 0 · S12 2 × 10 RPE 6 | 2 |
+| 5. Modulador | **0,70 fijo**, redondeado al entero, para Principiante, Pérdida de grasa/Definición y Mantenimiento. No depende de medir fatiga | 3 |
+| 6. RIR 0 | Confirma fuera Extensión Overhead en Polea, Patada de Tríceps en Polea y Patada de Glúteo en Multipower (tope RIR 1). Los curl femorales con mancuerna y de pie no los nombra: siguen fuera | ya en v9 |
+
+### ⏳ Preguntado el 7-dic
+
+1. **¿Nivel u objetivo?** El 2-sep dijo "manda el objetivo, no el nivel"; ahora
+   el modelo sale por nivel. ¿Qué pasa con objetivo Fuerza?
+2. **Mantenimiento en intermedio:** ¿su tabla propia o el Ondulante moderado?
+   (su punto 2 dice una cosa y su punto 4 otra).
+3. ~~**Tope del Bloque 3:** ¿10 o 12?~~ Retirada: el documento del 6-dic ya
+   decía 22 → 16 → **10** en su título y su checklist (el "10–12" era el rango
+   del bloque). Manda el 10.
+4. **Las 4 series del J1** (audio: "una de aproximación y tres efectivas"):
+   ¿calentamiento + 4 efectivas, calentamiento + 1 aproximación + 3 efectivas, o
+   1 aproximación + 3 efectivas sin calentamiento aparte?
+5. **Rutina provisional** (su "flujo de rutinas genéricas rápidas"). Propuesta:
+   nombre, objetivo, sexo, días y consentimiento; tratar como Principiante
+   (Lineal, series mínimas, 0,70); solo guiados y sin axial pesado; aviso
+   "Rutina provisional — pendiente de aplicar el Protocolo MEP®" en el plan y
+   el PDF; evaluación marcada como pendiente.
+   **Por qué no basta con generar con la ficha vacía:** una regla sin su dato
+   no dispara (`motor.ts`, decisión 2), así que no restringiría nada.
+6. **Sin preguntar todavía:** los descansos de Mantenimiento. Su tabla no los
+   trae y el 6-dic tampoco.
+
+### Fuera del código
+
+`GiosLab System y Protocolo MEP - Alcance entre socios V2`: pide registrar el
+Protocolo MEP junto con el software. Es tema de sociedad, no de desarrollo.
+
+### ✅ Lo que contestó el mismo 7-dic (audios y texto) y quedó en el método v10
+
+| Pregunta | Su respuesta | Dónde quedó |
+|---|---|---|
+| 1. ¿Nivel u objetivo? | *"Se mantiene el modelo base según el nivel… ATR solo para Rendimiento Deportivo y Mantenimiento a su tabla"*. Fuerza no cambia el modelo, solo las variables | `periodizacion_por_nivel` (Intermedio → ondulante) y `periodizacion_por_meta` (Mantenimiento → `lineal_suave`) |
+| 2. Mantenimiento en intermedio | Su tabla, en cualquier nivel | `modelos.lineal_suave` |
+| 4. Las 4 series del J1 | *"Una serie de calentamiento… y luego se va con tres series efectivas… en el primer ejercicio. De ahí para allá todas son tres series efectivas."* Para ondulante y bloques; el lineal *"así como está en la tabla"*. El entrenador decide cuántas aproximaciones | `calentamiento_primer_ejercicio: 1`; los "3–4" del ondulante, los bloques y el ATR se cargan como 3 |
+| 5. Rutina provisional | *"Tu propuesta me parece genial. Dejémoslo así"* | Pendiente de construir (commit 4) |
+
+Archivos: `20261208090000_metodo_v10_doce_semanas.sql`, `tests/unit/metodo-v10.test.ts`.
+Se fueron la supercompensación y el acortar bloques: no caben en 12 semanas con
+descarga en la 12 y "sin Semana 13". El formulario de generar ganó el selector de
+modelo, que es donde vive el ondulante de hipertrofia.
+
+### ⏳ Lo que sigue abierto (marcado DERIVADO en la migración)
+
+1. **Ondulante de hipertrofia:** no trae tabla semanal; usa la del DUP con sus
+   sesiones de 6–8 / 10–12.
+2. **ATR "3–4" y "2–3" series:** sus audios hablaban de ondulante y bloques; se
+   aplicó la misma regla (3 y 2 efectivas).
+3. **Lineal suave S6:** dijo RPE 7 en la S5 y 8 en la S7–S8; la S6 va a 7,5.
+4. **Rangos de RPE de una semana** ("RPE 7,5–8,5" en todo el Bloque 1): se leen
+   primeras → última, como desde el 22-sep. Su regla dice que dentro de una fase
+   las semanas no son idénticas; en bloques sí lo son, porque dio un rango por
+   bloque y no por semana.
+5. **Fuerza:** *"rangos más bajos, control de RIR y descansos más amplios en J1"*,
+   sin cifras. Con tabla, las repeticiones las pone el modelo; el objetivo
+   Fuerza solo pone sus descansos (180–300 s) y su cadencia.
+6. **Descansos de Mantenimiento:** siguen sin estar; el entrenador elige objetivo.
+7. **Calentamiento:** describió 10 min de trotadora + movilidad + 1 serie de
+   aproximación. La fase de preparación del plan sigue con sus 10 min de
+   movilidad; no se le añadió la trotadora.
