@@ -67,8 +67,10 @@ import {
 } from "@/domain/plan";
 import { esExplosiva, prescribir, rpeConElMotor, rpeConFallo, rpeConTecho, seriesSemanalesDelPerfil, sesionOndulante, sesionesOndulantes } from "@/domain/prescripcion";
 import { sustitutosDe, type Relacion } from "@/domain/relaciones";
+import { limitesDeLaSemana, minimosDelPerfil, recortarSemana } from "@/domain/volumen-efectivo";
 import {
   ajustarVolumen,
+  completarMusculos,
   completarVolumen,
   type Candidato,
   type Colocado,
@@ -266,6 +268,10 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
   // Su volumen por perfil (v9): pecho a 4–8 en una mujer en hipertrofia.
   const delAtleta = { ...metodo, seriesSemanales: seriesSemanalesDelPerfil(metodo.prescripcion, metodo.seriesSemanales, atleta.sexo, objetivo) };
   completarVolumen(semanaBase, reparto.plantilla, candidatos, delAtleta, resultado);
+  // Sus mínimos por músculo (v11): se añade un ejercicio, no se suben series.
+  const ve = metodo.volumenEfectivo;
+  const perfilVol = { sexo: atleta.sexo, nivel: atleta.experience_level ?? null, meta: atleta.training_goal ?? null, objetivo };
+  if (ve) completarMusculos(semanaBase, reparto.plantilla, candidatos, metodo, ve, minimosDelPerfil(ve, perfilVol), avisos);
   if (modelo && opciones.semanas < modelo.semanas.length) {
     avisos.push(
       `El modelo ${FICHA_PERIODIZACION[periodizacion].nombre} es de ${modelo.semanas.length} semanas; ` +
@@ -348,6 +354,7 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
   const sesiones = ondula && prescripcion.ondulanteDiario ? sesionesOndulantes(reparto.plantilla) : null;
 
   const semanas: SemanaPlan[] = [];
+  const pasados = new Map<string, string>();
   for (let n = 1; n <= opciones.semanas; n++) {
     // Con tabla propia, la semana es su fila: incluida su descarga, que en el
     // lineal es la 6ª y no la 4ª del método general.
@@ -360,33 +367,29 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
     const repMin = repsFila.repMin ?? parametros.repMin;
     const repMax = repsFila.repMax ?? parametros.repMax;
 
-    const tipo: TipoSemana = fila
-      ? fila.descarga
-        ? "descarga"
-        : "carga"
-      : esDescarga(n)
-        ? "descarga"
-        : esDescarga(n - 1) && metodo.descarga.supercompensacionDespues
-          ? "supercompensacion"
-          : "carga";
+    const supercompensa = esDescarga(n - 1) && metodo.descarga.supercompensacionDespues;
+    const tipo: TipoSemana = (fila ? fila.descarga : esDescarga(n)) ? "descarga" : !fila && supercompensa ? "supercompensacion" : "carga";
 
     // La descarga de bloques es su propio bloque (9-nov): se dice una vez.
     const dondeVa = tipo === "descarga" ? " · descarga" : fila?.bloque ? ` · bloque ${fila.bloque}`
       : ` del mesociclo ${FICHA_PERIODIZACION[periodizacion].nombre}`;
     const notasSemana = fila
-      ? [
-          `Semana ${n}${dondeVa}: ` +
-            `${fila.series} series de ${repMin === repMax ? repMin : `${repMin}–${repMax}`} ` +
-            `a RPE ${rpeFila!.ultima} (RIR ${rirDe(rpeFila!.ultima)}).`,
-        ]
+      ? [`Semana ${n}${dondeVa}: ${fila.series} series de ${repMin === repMax ? repMin : `${repMin}–${repMax}`} ` +
+          `a RPE ${rpeFila!.ultima} (RIR ${rirDe(rpeFila!.ultima)}).`]
       : tipo === "descarga"
-        ? [
-            `Semana de descarga: −${metodo.descarga.reduccionVolumenPct} % de series y ` +
-              `RPE ${metodo.descarga.rpePrimeras}–${metodo.descarga.rpeUltima}, con los mismos ejercicios.`,
-          ]
+        ? [`Semana de descarga: −${metodo.descarga.reduccionVolumenPct} % de series y ` +
+            `RPE ${metodo.descarga.rpePrimeras}–${metodo.descarga.rpeUltima}, con los mismos ejercicios.`]
         : tipo === "supercompensacion"
           ? ["Semana de supercompensación: se vuelve a la carga buscando superar los registros previos."]
           : [];
+
+    // Las series de la semana —su tabla, escalada por el motor (regla 3)— y
+    // recortadas a sus topes 22/16/10 antes de escribirse (v11).
+    const pct = metodo.descarga.reduccionVolumenPct / 100;
+    const deLaSemana = semanaBase.map((delDia) => delDia.map((c) => ({ candidato: c.candidato, series: fila
+      ? Math.max(1, Math.round(fila.series * resultado.volumenFactor))
+      : tipo === "descarga" ? Math.max(1, Math.round(c.series * (1 - pct))) : c.series })));
+    if (ve && tipo !== "descarga") recortarSemana(deLaSemana.flat(), limitesDeLaSemana(ve, perfilVol, n), ve, metodo.seriesPorEjercicio.minimo, n, pasados);
 
     const explosiva = esExplosiva(prescripcion, fila?.bloque, objetivo);
     const dias: DiaPlan[] = semanaBase.map((delDia, i) => {
@@ -397,13 +400,7 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
       const base = letra ? sesionOndulante(prescripcion, letra, objetivo) : null;
       const sesion = base && delModelo ? { ...base, repMin: delModelo.repMin, repMax: delModelo.repMax } : base;
       const ejerciciosDia: EjercicioPlan[] = delDia.map((c, j) => {
-        // El factor de volumen del motor también escala su tabla: el motor
-        // manda sobre el método (regla 3 de este archivo).
-        const series = fila
-          ? Math.max(1, Math.round(fila.series * resultado.volumenFactor))
-          : tipo === "descarga"
-            ? Math.max(1, Math.round(c.series * (1 - metodo.descarga.reduccionVolumenPct / 100)))
-            : c.series;
+        const { series } = deLaSemana[i][j];
 
         const dosis = prescribir({
           p: prescripcion,
@@ -417,10 +414,10 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
           sesion,
           rangoMotor: resultado.rangoRepeticiones,
         });
-        const deLaSemana = rpeFila ?? (tipo === "descarga" ? { primeras: metodo.descarga.rpePrimeras, ultima: metodo.descarga.rpeUltima } : rpeCarga);
+        const rpeSemana = rpeFila ?? (tipo === "descarga" ? { primeras: metodo.descarga.rpePrimeras, ultima: metodo.descarga.rpeUltima } : rpeCarga);
         // RIR 1 en multiarticulares (19-nov): techo por jerarquía, después del motor.
         const fallo = !!fila?.rir0J3 && c.candidato.jerarquia === 3 && !!c.candidato.rir0;
-        const rpe = rpeConFallo(rpeConTecho(prescripcion, deLaSemana, c.candidato.jerarquia, fila?.techoRpe), fallo);
+        const rpe = rpeConFallo(rpeConTecho(prescripcion, rpeSemana, c.candidato.jerarquia, fila?.techoRpe), fallo);
         const { calentamientoPrimero: primero, calentamientoAislamiento, calentamientoCompuesto } = metodo.seriesPorEjercicio;
 
         return {
@@ -467,6 +464,9 @@ export function generarPlan(entrada: EntradaGenerador): SalidaGenerador {
     });
 
     semanas.push({ semana: n, tipo, ...(fila?.bloque ? { bloque: fila.bloque } : {}), dias });
+  }
+  if (pasados.size > 0) {
+    avisos.push(`Por encima de su tope aun con ${metodo.seriesPorEjercicio.minimo} series por ejercicio: ${[...pasados.values()].join("; ")}.`);
   }
 
   const plan: Plan = {

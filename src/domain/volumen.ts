@@ -23,6 +23,7 @@ import { rangoDeEleccion, type Jerarquia, type Perfil } from "@/domain/jerarquia
 import { seriesSemanalesDe, type Metodo, type PlantillaDia } from "@/domain/metodo";
 import type { Resultado } from "@/domain/motor";
 import { rompeTopes } from "@/domain/prescripcion";
+import { volumenPorMusculo, type VolumenEfectivo } from "@/domain/volumen-efectivo";
 
 /** Un ejercicio aprobado por el motor, con lo que hace falta para colocarlo. */
 export interface Candidato {
@@ -166,31 +167,7 @@ export function completarVolumen(
         .sort((a, b) => rangoDeEleccion(a) - rangoDeEleccion(b) || a.nombre.localeCompare(b.nombre, "es"));
 
       for (const cand of opciones) {
-        const dias = semana
-          .map((dia, i) => ({ dia, i }))
-          .filter(
-            ({ dia, i }) =>
-              cabeEnElDia(cand, plantillas[i]) &&
-              dia.length < metodo.ejerciciosPorDia.max &&
-              !rompeTopes(metodo.prescripcion, dia.map((c) => c.candidato), cand) &&
-              !dia.some((c) => mismaBase(c.candidato.nombre, cand.nombre)) &&
-              !(cand.axial && cand.jerarquia === 1 && dia.some((c) => c.candidato.axial && c.candidato.jerarquia === 1)) &&
-              // Un segundo J1 del mismo músculo el mismo día repite estímulo.
-              !(
-                cand.jerarquia === 1 &&
-                dia.some((c) => c.candidato.jerarquia === 1 && c.candidato.musculo === cand.musculo)
-              ),
-          )
-          .sort(
-            (a, b) =>
-              Number(b.dia.some((c) => c.candidato.grupo === grupo)) -
-                Number(a.dia.some((c) => c.candidato.grupo === grupo)) ||
-              a.dia.length - b.dia.length ||
-              a.i - b.i,
-          );
-
-        if (dias.length > 0) {
-          dias[0].dia.push({ candidato: cand, series: seriesBase(cand) });
+        if (meterEnUnDia(semana, plantillas, cand, metodo, (c) => c.candidato.grupo === grupo, seriesBase(cand))) {
           anadido = true;
           break;
         }
@@ -198,6 +175,75 @@ export function completarVolumen(
       if (anadido) break;
     }
     if (!anadido) return;
+  }
+}
+
+/**
+ * Mete al candidato en el mejor día que lo admita: el que ya entrena lo suyo
+ * (`afin`), si no el más vacío. Respeta lo mismo que la elección del día: el
+ * máximo de ejercicios, sus topes, el mismo aparato, un solo axial pesado y un
+ * solo J1 por músculo. `false` si ningún día lo admite.
+ */
+function meterEnUnDia(
+  semana: Colocado[][],
+  plantillas: PlantillaDia[],
+  cand: Candidato,
+  metodo: Metodo,
+  afin: (c: Colocado) => boolean,
+  series: number,
+): boolean {
+  const dias = semana
+    .map((dia, i) => ({ dia, i }))
+    .filter(
+      ({ dia, i }) =>
+        cabeEnElDia(cand, plantillas[i]) &&
+        dia.length < metodo.ejerciciosPorDia.max &&
+        !rompeTopes(metodo.prescripcion, dia.map((c) => c.candidato), cand) &&
+        !dia.some((c) => mismaBase(c.candidato.nombre, cand.nombre)) &&
+        !(cand.axial && cand.jerarquia === 1 && dia.some((c) => c.candidato.axial && c.candidato.jerarquia === 1)) &&
+        // Un segundo J1 del mismo músculo el mismo día repite estímulo.
+        !(cand.jerarquia === 1 && dia.some((c) => c.candidato.jerarquia === 1 && c.candidato.musculo === cand.musculo)),
+    )
+    .sort((a, b) => Number(b.dia.some(afin)) - Number(a.dia.some(afin)) || a.dia.length - b.dia.length || a.i - b.i);
+  if (dias.length === 0) return false;
+  dias[0].dia.push({ candidato: cand, series });
+  return true;
+}
+
+/**
+ * Sus mínimos por músculo en series efectivas (v11): el tren inferior de una
+ * mujer, el 8–12 de mantenimiento. Se llega AÑADIENDO un ejercicio de ese
+ * músculo, no subiendo series —él quiere 3 efectivas por ejercicio—, y se
+ * prefiere el día que ya lo entrena. Lo que no se alcanza se avisa.
+ */
+export function completarMusculos(
+  semana: Colocado[][],
+  plantillas: PlantillaDia[],
+  candidatos: Candidato[],
+  metodo: Metodo,
+  v: VolumenEfectivo,
+  minimos: Record<string, number>,
+  avisos: string[],
+): void {
+  const seriesBase = (c: Candidato) =>
+    c.aislamiento ? metodo.seriesPorEjercicio.aislamiento : metodo.seriesPorEjercicio.compuesto;
+  for (const musculo of Object.keys(minimos).sort((a, b) => a.localeCompare(b, "es"))) {
+    const efectivas = () => volumenPorMusculo(semana.flat(), v).get(musculo)?.efectivas ?? 0;
+    let guardia = 10;
+    while (efectivas() < minimos[musculo] && guardia-- > 0) {
+      const enPlan = new Set(semana.flat().map((c) => c.candidato.nombre));
+      const opciones = candidatos
+        .filter((c) => c.musculo === musculo && !enPlan.has(c.nombre))
+        .sort((a, b) => rangoDeEleccion(a) - rangoDeEleccion(b) || a.nombre.localeCompare(b.nombre, "es"));
+      if (!opciones.some((c) => meterEnUnDia(semana, plantillas, c, metodo, (x) => x.candidato.musculo === musculo, seriesBase(c)))) break;
+    }
+    if (efectivas() < minimos[musculo]) {
+      avisos.push(
+        `${musculo}: ${efectivas()} series efectivas a la semana y su mínimo es ${minimos[musculo]}. ` +
+          "Ningún día admite otro ejercicio aprobado de ese músculo sin pasar de 6 ejercicios, " +
+          "de 2 por perfil o de su techo de J1.",
+      );
+    }
   }
 }
 

@@ -1111,3 +1111,40 @@ modelo, que es donde vive el ondulante de hipertrofia.
 7. **Calentamiento:** describió 10 min de trotadora + movilidad + 1 serie de
    aproximación. La fase de preparación del plan sigue con sus 10 min de
    movilidad; no se le añadió la trotadora.
+
+## 8 de diciembre — volumen efectivo, topes y mínimos (método v11)
+
+### ✅ Aplicado
+
+| Qué dijo | Dónde quedó |
+|---|---|
+| Factor 0,5: un J1/J2 suma 1 a su músculo y 0,5 a sus sinergistas; un J3, 1 solo al suyo (6-dic, 3) | `volumen_efectivo.sinergistas_por_patron`, `domain/volumen-efectivo.ts` |
+| "Reportar series directas y efectivas" | "Volumen de la semana por músculo" en la pantalla del plan, con su rango |
+| Topes 22 → 16 → 10 por músculo grande (6-dic, 4) | `topes_por_semana`; se recorta J3 → J2 → J1 sin bajar de 2 series y, si no cabe, se avisa |
+| 0,70 para Principiante, Pérdida de grasa y Mantenimiento (7-dic, 5) | `recorte`: 15 / 11 / 7 |
+| Mujer: cuádriceps, isquiosurales y glúteo con mínimo y máximo; pecho 4–8 (6-dic, 6) | `por_perfil`; el mínimo se cubre añadiendo un ejercicio. El pecho 4–8 vuelve a valer con tabla (en la v10 solo valía sin ella) |
+| Mantenimiento 8–12 efectivas por músculo (6-dic, 8) | `por_perfil` con `metas: ["Mantenimiento"]` |
+
+### ⏳ Preguntado el 8-dic
+
+1. **Qué es "músculo grande".** Se tomó pectoral, dorsal, cuádriceps,
+   isquiosurales y glúteo. El deltoides queda fuera: con el 0,5 de presses y
+   remos llega a 15–21 efectivas con solo 6 directas, y su tope recortaría todo
+   el torso. ¿Y bíceps, tríceps y gemelos, tienen tope?
+2. **Qué número de sus rangos.** Mínimo el bajo (cuádriceps 8, isquiosurales 6,
+   glúteo 10) y máximo el alto (16, 14); el glúteo a 18 porque 22 es "si es
+   prioridad" y la app no tiene cómo marcar una prioridad.
+3. **Topes por debajo de los mínimos.** En S9–S11 el tope es 10 (7 con el 0,70),
+   por debajo del glúteo de una mujer (10) y del 8–12 de mantenimiento. Se
+   aplicó "dentro del tope general": manda el tope. Con la biblioteca real el
+   glúteo de una mujer queda en 15 efectivas en la S9 aun con 2 series por
+   ejercicio, porque lleva 4–6 ejercicios de glúteo: ¿se quita un ejercicio en
+   el bloque 3, o se acepta pasar el tope?
+4. **Isquiosurales a 0 en la mujer de 4 días.** Su día "Pierna (isquiosurales y
+   glúteo)" se llena de glúteo (hip thrust, swing, zancadas, abducción) y ningún
+   ejercicio de isquios cabe sin romper sus otras reglas: máximo 2 por perfil y
+   un solo J1 de pierna por sesión. ¿Un ejercicio de glúteo le cede el sitio a
+   uno de isquios, o se relaja alguna de esas dos reglas?
+
+Hip thrust: es de cadera pero su músculo es el glúteo, así que no le suma 0,5 a
+isquiosurales (marcado DERIVADO en la migración).

@@ -9,6 +9,7 @@ import { AvisoPlanViejo, AvisosGenerador } from "@/components/plan/avisos-plan";
 import { DiaEditable, type OpcionEjercicio } from "@/components/plan/dia-editable";
 import { FormularioGenerar, modeloDelAtleta } from "@/components/plan/formulario-generar";
 import { SemanasPlan } from "@/components/plan/semanas-plan";
+import { VolumenSemana } from "@/components/plan/volumen-semana";
 import { Guarda } from "@/components/shared/guarda";
 import { Bloque } from "@/components/shared/paso-wizard";
 import { Button } from "@/components/ui/button";
@@ -126,9 +127,8 @@ function PlanDelAtleta() {
         setObjetivo(objetivoDeMeta(c.metodo, c.atleta.training_goal) ?? "");
       }
 
-      // Si su modelo trae duración propia (lineal 6, bloques 12), esa manda
-      // sobre las 5 por defecto y sobre la del plan viejo: un avanzado al que
-      // se le regenera un plan de 5 semanas tiene que salir con sus 12.
+      // Si su modelo trae duración propia (12 desde el 7-dic), esa manda sobre
+      // las 5 por defecto y sobre la del plan viejo.
       const duracion = c.metodo && c.atleta ? modeloDelAtleta(c.metodo, c.atleta, "")?.semanas.length : undefined;
       if (duracion) setSemanas(duracion);
       setCargando(false);
@@ -373,12 +373,12 @@ function PlanDelAtleta() {
           <SemanasPlan plan={plan} semanaVista={semanaVista} onVer={setSemanaVista} />
 
           <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-            Cambiar, quitar, añadir o mover un ejercicio se aplica a{" "}
-            <strong>todas las semanas</strong>: un mesociclo es el mismo entrenamiento con la
-            carga cambiando. Series, repeticiones, RPE y descanso cambian{" "}
-            <strong>solo en la semana que estás viendo</strong>, porque la de descarga es
-            distinta a propósito.
+            Cambiar, quitar, añadir o mover un ejercicio se aplica a <strong>todas las semanas</strong>:
+            un mesociclo es el mismo entrenamiento con la carga cambiando. Series, repeticiones, RPE
+            y descanso cambian <strong>solo en la semana que estás viendo</strong>, porque la de
+            descarga es distinta a propósito.
           </p>
+          {carga && <VolumenSemana carga={carga} plan={plan} semana={semana} />}
 
           {semana.dias.map((dia, iDia) => (
             <DiaEditable

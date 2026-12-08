@@ -33,6 +33,7 @@ import {
 } from "@/domain/plan";
 import { leerModelos, validarModelos, type Modelo } from "@/domain/modelos";
 import { leerPrescripcion, validarPrescripcion, type Prescripcion } from "@/domain/prescripcion";
+import { leerVolumenEfectivo, validarVolumenEfectivo, type VolumenEfectivo } from "@/domain/volumen-efectivo";
 import { esPatron, type Patron } from "@/domain/patrones";
 
 // ---------------------------------------------------------------------------
@@ -162,6 +163,8 @@ export interface Metodo {
   repartos: Reparto[];
   /** Cadencias, tolerancia y ondulante diario (v7). Ver `domain/prescripcion.ts`. */
   prescripcion: Prescripcion;
+  /** Factor 0,5, topes por bloque y mínimos por perfil (v11). `null` = sin ellos. */
+  volumenEfectivo: VolumenEfectivo | null;
 }
 
 export const VERSION_METODO = 1 as const;
@@ -345,7 +348,7 @@ export function validarMetodo(crudo: unknown): string[] {
     }
   }
 
-  e.push(...validarModelos(crudo), ...validarPrescripcion(crudo));
+  e.push(...validarModelos(crudo), ...validarPrescripcion(crudo), ...validarVolumenEfectivo(crudo));
 
   // --- Reparto semanal ------------------------------------------------------
   if (!Array.isArray(crudo.repartos) || crudo.repartos.length === 0) {
@@ -426,6 +429,7 @@ export function leerMetodo(crudo: unknown): Metodo | null {
     periodizacionPorObjetivo: c.periodizacion_por_objetivo as Record<Objetivo, Periodizacion>,
     ...leerModelos(c),
     prescripcion: leerPrescripcion(c),
+    volumenEfectivo: leerVolumenEfectivo(c),
     parametros,
     seriesSemanales: c.series_semanales as Record<string, RangoSeries>,
     grupoPorMusculo: c.grupo_por_musculo as Record<string, string>,
